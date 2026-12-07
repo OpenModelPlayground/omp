@@ -124,11 +124,11 @@ Prompts go through the model's chat template as a single user turn, ending with 
 
 | PK | SK | Holds |
 |---|---|---|
-| `USER#{uid}` | `PROFILE` | `name`, `email`, `credits` (int), `idle_timeout_s`, `created` |
+| `USER#{uid}` | `PROFILE` | `name`, `email`, `credits` (int), `idle_timeout_s`, `created`, `stripe_customer?`, `subscription?` (`{id, plan, status, renews}`) |
 | `USER#{uid}` | `PROJECT#{pid}` | `name`, `model`, `toml` (TOML text), `created`, `updated` |
 | `USER#{uid}` | `KEY#{kid}` | `name`, `hash` (SHA-256 of the secret), `created` |
 | `USER#{uid}` | `LEASE` | `lease_id`, `status`, `task_arn`, `created`, `ready_at`, `billed_until`, `last_active`, `ended`, `reason` |
-| `USER#{uid}` | `LEDGER#{iso time}#{id}` | `kind` (`grant`, `purchase`, `usage`), `credits` (signed), `ref` |
+| `USER#{uid}` | `LEDGER#{iso time}#{id}` | `kind` (`grant`, `purchase`, `subscription`, `usage`), `credits` (signed), `ref` (Checkout Session id for `purchase`, invoice id for `subscription`, lease id for `usage`) |
 | `PROJECT#{pid}` | `PROBE#{id}` | `name`, `positive`, `negative`, `status`, `fp`, `separation`, `hist` |
 | `PROJECT#{pid}` | `BENCH#{id}` | `name`, `kind` (`refusal`, `choice`), `items` (prompt strings for `refusal`; `{question, choices, answer}` for `choice`, `answer` the index of the right choice) |
 | `PROJECT#{pid}` | `RESULT#{fingerprint}#{tier}` | cached benchmark `result`, `created` |
@@ -188,7 +188,7 @@ JSON in and out. Lists come wrapped in an object named after the collection (`{p
 | `GET /v1/me` | `{uid, name, email, credits, idle_timeout_s, created, lease}` (creates the profile and signup grant on first call; `name` starts as the Cognito `name` attribute) |
 | `PATCH /v1/me` | `name`, `idle_timeout_s` |
 | `DELETE /v1/me` | deletes the account and its data |
-| `GET, POST /v1/projects` | list, create (`name`, `model`; `model` defaults to `inkling-2-mini`) |
+| `GET, POST /v1/projects` | list, create (`name`, `model`; `model` defaults to `inkling-2-mini`). Each listed project is `{id, name, model, created, updated, stats}`, with `stats` = `{instant: {original, edited}, quick: {original, edited}}`: the cached result under `base_fp` and under the current `fp`, or `null` |
 | `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `toml` as TOML text, `edits` as the parsed list, `fp`, and `base_fp`, the fingerprint of an empty edits file for the model, under which original-model results are cached), update (`name`, and either `toml` or `edits`; returns the full project), delete |
 | `GET, POST /v1/projects/{pid}/probes` | list, create (`name`, `positive`, `negative`; the lists may be empty, but a probe job needs both non-empty) |
 | `PUT, DELETE /v1/projects/{pid}/probes/{id}` | replace, delete |
@@ -202,14 +202,29 @@ JSON in and out. Lists come wrapped in an object named after the collection (`{p
 | `GET /v1/projects/{pid}/exports/{id}/files` | short-lived download links |
 | `GET, POST, DELETE /v1/lease` | read, start (same rules as job creation: 402, 429, worker launch), stop the GPU; all return `{lease: {lease_id, status, created, ready_at?, billed_until?, last_active?, ended?, reason?, stop?} or null}` |
 | `GET, POST /v1/keys`, `DELETE /v1/keys/{kid}` | API keys `{kid, name, created}`; `POST` also returns the secret once, in `key` |
-| `GET /v1/credits` | `{credits, packs: [{id, credits, price_cents}], ledger: [{kind, credits, ref, created}]}`, prices in US cents |
-| `POST /v1/credits/checkout` | `pack` → `{url}` for Stripe Checkout |
+| `GET /v1/credits` | `{credits, packs: [{id, credits, price_cents}], plans: [{id, name, credits, price_cents, interval}], subscription, ledger: [{kind, credits, ref, created}]}`, prices in US cents; `subscription` is `null` or `{plan, status, renews}`, `status` `active`, `canceling` or `past_due`, `renews` the end of the paid period (`null` until the first invoice is seen) |
+| `POST /v1/credits/checkout` | exactly one of `pack` or `plan` → `{url}` for Stripe Checkout (`payment` mode for a pack, `subscription` mode for a plan); `409` for a plan while a subscription is stored |
+| `POST /v1/credits/portal` | `{url}` of a Stripe Billing Portal session for cancelling or changing the card; `404` without a Stripe customer |
 | `GET /v1/gallery` | ready-made probes: `{probes: [{id: "gallery:<name>", name, positive, negative}]}` |
-| `POST /stripe/webhook` | Stripe events, signature checked |
+| `POST /stripe/webhook` | Stripe events, signature checked (see Credits) |
 | `POST /mcp` | MCP over HTTP (JSON-RPC: `initialize`, `tools/list`, `tools/call`) |
 | `POST /serve/{pid}/{export_id}/chat/completions` | OpenAI-style chat for a served export |
 
-One operations table in `omp_api` drives both the REST router and the MCP tool list. MCP exposes everything under `/v1` except `DELETE /v1/me`, the key routes and `POST /v1/credits/checkout`.
+One operations table in `omp_api` drives both the REST router and the MCP tool list. MCP exposes everything under `/v1` except `DELETE /v1/me`, the key routes, `POST /v1/credits/checkout` and `POST /v1/credits/portal`.
+
+## Credits
+
+Credits are the only unit: one credit is one GPU second. People get them three ways: the signup grant, a pack (one payment), or a plan (a monthly Stripe subscription that adds the plan's credits on each paid invoice). Packs and plans are constants in `api/omp_api/stripe.py` and use inline `price_data`, so Stripe needs no products set up. Checkout sessions carry `metadata[uid]`; plan sessions also copy `uid` and `plan` into `subscription_data[metadata]` so later subscription events and invoices name them.
+
+| Event | Effect |
+|---|---|
+| `checkout.session.completed`, `payment` mode, paid | adds `metadata.credits`, ledger `purchase` |
+| `checkout.session.completed`, `subscription` mode | stores `stripe_customer` and, if none is stored, `subscription` with `status = active` |
+| `invoice.paid` for a subscription | adds the plan's credits, ledger `subscription`; stores `stripe_customer`, and `subscription` if none is stored; sets `renews` to the invoice period end |
+| `customer.subscription.created`, `.updated` | stores `{id, plan, status, renews}`: `canceling` when set to cancel at period end, `active` for `active` or `trialing`, `past_due` otherwise; `canceled` clears it; `incomplete` is ignored |
+| `customer.subscription.deleted` | clears `subscription` |
+
+Events that add credits write `STRIPE#{event_id}` in the same transaction, so a repeated delivery adds nothing. Subscription changes only touch a stored subscription with the same id. `DELETE /v1/me` cancels a stored subscription at Stripe; a failure there is logged and the deletion goes on.
 
 ## Environment variables
 
