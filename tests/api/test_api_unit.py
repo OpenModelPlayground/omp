@@ -138,7 +138,7 @@ def test_stripe_signature():
 def test_mcp_tools_follow_the_table():
     names = {t["name"] for t in mcp.tools()}
     assert names == {op.name for op in ops.OPS if op.mcp}
-    excluded = {"delete_me", "list_keys", "create_key", "delete_key", "checkout"}
+    excluded = {"delete_me", "list_keys", "create_key", "delete_key", "checkout", "billing_portal"}
     assert names.isdisjoint(excluded)
     assert {op.name for op in ops.OPS if op.path.startswith("/v1")} - names == excluded
     get_project = next(t for t in mcp.tools() if t["name"] == "get_project")

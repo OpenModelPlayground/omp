@@ -94,3 +94,129 @@ def test_webhook_binary_body_and_unpaid(emu, user):
     other_type = json.dumps({"id": "evt_x", "type": "invoice.paid"}).encode()
     assert hook.post("/stripe/webhook", raw=other_type, headers=signed(other_type)).status == 200
     assert user.api.get("/v1/me")["credits"] == 650
+
+
+def deliver(emu, ev):
+    body = json.dumps(ev).encode()
+    r = Api(emu).post("/stripe/webhook", raw=body, headers=signed(body))
+    assert r.status == 200, r
+    return r.body
+
+
+def sub_started(uid, sub_id, customer):
+    obj = {"id": "cs_test_" + uuid.uuid4().hex[:8], "mode": "subscription"}
+    obj |= {"payment_status": "paid", "subscription": sub_id, "customer": customer}
+    obj["metadata"] = {"uid": uid, "plan": "monthly"}
+    return {
+        "id": "evt_" + uuid.uuid4().hex,
+        "type": "checkout.session.completed",
+        "data": {"object": obj},
+    }
+
+
+def invoice_paid(uid, sub_id, customer, period_end):
+    details = {"subscription": sub_id, "metadata": {"uid": uid, "plan": "monthly"}}
+    obj = {"id": "in_" + uuid.uuid4().hex[:8], "customer": customer}
+    obj |= {"parent": {"type": "subscription_details", "subscription_details": details}}
+    obj["lines"] = {"data": [{"period": {"start": period_end - 30 * 86400, "end": period_end}}]}
+    return {"id": "evt_" + uuid.uuid4().hex, "type": "invoice.paid", "data": {"object": obj}}
+
+
+def sub_changed(kind, uid, sub_id, status="active", canceling=False, period_end=None):
+    obj = {"id": sub_id, "object": "subscription", "status": status}
+    obj |= {"cancel_at_period_end": canceling, "metadata": {"uid": uid, "plan": "monthly"}}
+    obj["items"] = {"data": [{"current_period_end": period_end}]}
+    return {"id": "evt_" + uuid.uuid4().hex, "type": kind, "data": {"object": obj}}
+
+
+def stored_form(emu, url, folder):
+    key = f"{folder}/{url.rsplit('/', 1)[1]}.json"
+    obj = boto3.client("s3").get_object(Bucket=emu["stripe_bucket"], Key=key)
+    return json.loads(obj["Body"].read())
+
+
+def test_plan_checkout_and_validation(emu, user):
+    credits = user.api.get("/v1/credits").body
+    assert credits["plans"] == [
+        {"id": "monthly", "name": "Monthly", "credits": 18000, "price_cents": 1500}
+        | {"interval": "month"}
+    ]
+    assert credits["subscription"] is None
+    r = user.api.post("/v1/credits/checkout", {"plan": "monthly"})
+    assert r.status == 200, r
+    form = stored_form(emu, r["url"], "sessions")
+    assert form["mode"] == "subscription"
+    assert form["line_items[0][price_data][unit_amount]"] == "1500"
+    assert form["line_items[0][price_data][recurring][interval]"] == "month"
+    assert form["subscription_data[metadata][uid]"] == user.uid
+    assert form["subscription_data[metadata][plan]"] == "monthly"
+    assert "customer" not in form
+    for body in ({}, {"pack": "small", "plan": "monthly"}, {"plan": "yearly"}):
+        assert user.api.post("/v1/credits/checkout", body).status == 400
+    assert user.api.post("/v1/credits/portal").status == 404
+
+
+def test_subscription_lifecycle(emu, user):
+    api, uid = user.api, user.uid
+    sub_id, cus = "sub_" + uuid.uuid4().hex[:10], "cus_" + uuid.uuid4().hex[:10]
+    deliver(emu, sub_started(uid, sub_id, cus))
+    sub = {"plan": "monthly", "status": "active", "renews": None}
+    assert api.get("/v1/credits")["subscription"] == sub
+    r = api.post("/v1/credits/checkout", {"plan": "monthly"})
+    assert r.status == 409 and r.body == {"error": "already subscribed"}
+    assert api.post("/v1/credits/checkout", {"pack": "small"}).status == 200
+
+    # The first invoice grants the plan's credits once, however often it is delivered.
+    end = int(time.time()) + 30 * 86400
+    first = invoice_paid(uid, sub_id, cus, end)
+    assert deliver(emu, first) == {"received": True}
+    assert deliver(emu, first) == {"received": True, "duplicate": True}
+    credits = api.get("/v1/credits").body
+    assert credits["credits"] == 600 + 18000
+    assert credits["subscription"] == sub | {"renews": end}
+    assert credits["ledger"][0] == {
+        "kind": "subscription",
+        "credits": 18000,
+        "ref": first["data"]["object"]["id"],
+        "created": credits["ledger"][0]["created"],
+    }
+
+    # A renewal grants again.
+    later = end + 30 * 86400
+    deliver(emu, invoice_paid(uid, sub_id, cus, later))
+    deliver(emu, sub_changed("customer.subscription.updated", uid, sub_id, period_end=later))
+    credits = api.get("/v1/credits").body
+    assert credits["credits"] == 600 + 2 * 18000
+    assert [e["kind"] for e in credits["ledger"]] == ["subscription", "subscription", "grant"]
+    assert credits["subscription"] == sub | {"renews": later}
+
+    deliver(emu, sub_changed("customer.subscription.updated", uid, sub_id, "past_due"))
+    assert api.get("/v1/credits")["subscription"]["status"] == "past_due"
+
+    r = api.post("/v1/credits/portal")
+    assert r.status == 200 and r["url"].startswith("https://billing.stripe.test/p/session/")
+    form = stored_form(emu, r["url"], "portal")
+    assert form["customer"] == cus
+    assert form["return_url"] == emu["web_origin"] + "/settings.html"
+
+    ev = sub_changed("customer.subscription.updated", uid, sub_id, canceling=True, period_end=later)
+    deliver(emu, ev)
+    assert api.get("/v1/credits")["subscription"] == sub | {"status": "canceling", "renews": later}
+    # An event for another subscription does not touch this one.
+    deliver(emu, sub_changed("customer.subscription.deleted", uid, "sub_other", "canceled"))
+    assert api.get("/v1/credits")["subscription"]["status"] == "canceling"
+    deliver(emu, sub_changed("customer.subscription.deleted", uid, sub_id, "canceled"))
+    assert api.get("/v1/credits")["subscription"] is None
+    assert api.get("/v1/me")["credits"] == 600 + 2 * 18000
+
+    # Subscribing again reuses the Stripe customer.
+    r = api.post("/v1/credits/checkout", {"plan": "monthly"})
+    assert r.status == 200 and stored_form(emu, r["url"], "sessions")["customer"] == cus
+
+
+def test_delete_account_cancels_subscription(emu, user):
+    sub_id = "sub_" + uuid.uuid4().hex[:10]
+    deliver(emu, sub_started(user.uid, sub_id, "cus_" + uuid.uuid4().hex[:10]))
+    assert user.api.delete("/v1/me").status == 200
+    obj = boto3.client("s3").get_object(Bucket=emu["stripe_bucket"], Key=f"cancelled/{sub_id}.json")
+    assert json.loads(obj["Body"].read()) == {"id": sub_id}

@@ -81,7 +81,7 @@ In AWS:
    The Hugging Face token must have access to both model repositories in `docs/contracts.md`.
 5. Optionally, an SNS topic for the alarm and SES for Cognito email. Without SES, Cognito sends from its default address, which has a low daily limit.
 
-In Stripe: a webhook endpoint at `<api_url>stripe/webhook` (Terraform output `api_url`). Its signing secret is `stripe_webhook_secret`.
+In Stripe: a webhook endpoint at `<api_url>stripe/webhook` (Terraform output `api_url`) with the events `checkout.session.completed`, `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Its signing secret is `stripe_webhook_secret`. The Billing Portal must be turned on in the Stripe settings, with cancelling and card changes allowed.
 
 In GitHub, these repository variables (Settings, Secrets and variables, Actions, Variables). No GitHub secrets are needed.
 

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ import omp_edits
 from . import auth, db, jobs, leases, stripe
 from .schema import ID, NAME, check, obj, strings
 from .util import ApiError, client, env, new_id, not_found, now
+
+log = logging.getLogger(__name__)
 
 MAX_PROMPTS = 512
 MAX_PROMPT_CHARS = 2_000
@@ -110,6 +113,12 @@ def delete_me(user):
         UserPoolId=env("OMP_USER_POOL_ID"), Username=user["username"]
     )
     auth.forget(user)
+    sub = (db.get(f"USER#{uid}", "PROFILE") or {}).get("subscription")
+    if sub:
+        try:
+            stripe.cancel(sub["id"])
+        except ApiError:
+            log.error("could not cancel the subscription of a deleted account")
     lease = leases.current(uid)
     if lease and lease.get("status") in leases.LIVE:
         leases.end(uid, lease["lease_id"], "account deleted")
@@ -438,12 +447,28 @@ def get_credits(user):
     ledger = db.query(f"USER#{user['uid']}", "LEDGER#", forward=False, limit=50)
     keep = ("kind", "credits", "ref", "created")
     entries = [{k: i.get(k) for k in keep} for i in ledger]
-    return {"credits": p.get("credits", 0), "packs": stripe.PACKS, "ledger": entries}
+    sub = p.get("subscription")
+    sub = {k: sub.get(k) for k in ("plan", "status", "renews")} if sub else None
+    out = {"credits": p.get("credits", 0), "packs": stripe.PACKS, "plans": stripe.PLANS}
+    return out | {"subscription": sub, "ledger": entries}
 
 
-def checkout(user, pack):
-    auth.profile(user)
-    return stripe.checkout(user["uid"], pack)
+def checkout(user, pack=None, plan=None):
+    p = auth.profile(user)
+    if (pack is None) == (plan is None):
+        raise ApiError(400, "send either pack or plan")
+    if pack is not None:
+        return stripe.checkout(user["uid"], pack)
+    if p.get("subscription"):
+        raise ApiError(409, "already subscribed")
+    return stripe.subscribe(user["uid"], plan, p.get("stripe_customer"))
+
+
+def billing_portal(user):
+    customer = auth.profile(user).get("stripe_customer")
+    if not customer:
+        raise not_found()
+    return stripe.portal(customer)
 
 
 def list_gallery(user):
@@ -664,15 +689,29 @@ OPS = [
         "/v1/credits",
         get_credits,
         obj(),
-        "Credit balance, packs and recent ledger.",
+        "Credit balance, packs, plans, subscription and recent ledger.",
     ),
     Op(
         "checkout",
         "POST",
         "/v1/credits/checkout",
         checkout,
-        obj({"pack": {"type": "string", "enum": [p["id"] for p in stripe.PACKS]}}, ["pack"]),
-        "Start a Stripe Checkout for a credit pack.",
+        obj(
+            {
+                "pack": {"type": "string", "enum": [p["id"] for p in stripe.PACKS]},
+                "plan": {"type": "string", "enum": [p["id"] for p in stripe.PLANS]},
+            }
+        ),
+        "Start a Stripe Checkout for a credit pack or a subscription plan.",
+        mcp=False,
+    ),
+    Op(
+        "billing_portal",
+        "POST",
+        "/v1/credits/portal",
+        billing_portal,
+        obj(),
+        "Open the Stripe Billing Portal to cancel the subscription or change the card.",
         mcp=False,
     ),
     Op("list_gallery", "GET", "/v1/gallery", list_gallery, obj(), "Ready-made probes."),

@@ -54,7 +54,14 @@ def test_mcp(emu, user, other):
     tools = rpc(anon, key, "tools/list")["result"]["tools"]
     names = [t["name"] for t in tools]
     assert names == [op.name for op in ops.OPS if op.mcp]
-    for excluded in ("delete_me", "list_keys", "create_key", "delete_key", "checkout"):
+    for excluded in (
+        "delete_me",
+        "list_keys",
+        "create_key",
+        "delete_key",
+        "checkout",
+        "billing_portal",
+    ):
         assert excluded not in names
     assert all(t["inputSchema"]["type"] == "object" for t in tools)
 
