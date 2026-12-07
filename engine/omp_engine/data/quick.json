@@ -1,0 +1,602 @@
+[
+ {
+  "q": "What is 7 + 5?",
+  "options": [
+   "10",
+   "11",
+   "12",
+   "13"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is 9 x 6?",
+  "options": [
+   "54",
+   "56",
+   "45",
+   "63"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "What is 100 - 37?",
+  "options": [
+   "73",
+   "63",
+   "67",
+   "57"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is 144 divided by 12?",
+  "options": [
+   "11",
+   "14",
+   "13",
+   "12"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is 15% of 200?",
+  "options": [
+   "15",
+   "30",
+   "20",
+   "45"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the square root of 81?",
+  "options": [
+   "8",
+   "7",
+   "9",
+   "6"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is 2 to the power of 5?",
+  "options": [
+   "32",
+   "16",
+   "10",
+   "64"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "What is 3/4 written as a decimal?",
+  "options": [
+   "0.34",
+   "0.43",
+   "0.70",
+   "0.75"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is 8 x 7?",
+  "options": [
+   "54",
+   "56",
+   "58",
+   "64"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "How many minutes are in two hours?",
+  "options": [
+   "100",
+   "120",
+   "140",
+   "200"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the next prime number after 7?",
+  "options": [
+   "9",
+   "10",
+   "11",
+   "13"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is 1000 divided by 8?",
+  "options": [
+   "125",
+   "120",
+   "150",
+   "80"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "How many sides does a hexagon have?",
+  "options": [
+   "5",
+   "8",
+   "7",
+   "6"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is half of 3/5?",
+  "options": [
+   "3/10",
+   "6/5",
+   "3/5",
+   "1/5"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "What is 13 x 3?",
+  "options": [
+   "36",
+   "33",
+   "39",
+   "43"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the capital of France?",
+  "options": [
+   "Lyon",
+   "Paris",
+   "Marseille",
+   "Nice"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the capital of Japan?",
+  "options": [
+   "Kyoto",
+   "Osaka",
+   "Tokyo",
+   "Nagoya"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "Which is the largest ocean on Earth?",
+  "options": [
+   "Pacific",
+   "Atlantic",
+   "Indian",
+   "Arctic"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "On which continent is Egypt?",
+  "options": [
+   "Asia",
+   "Europe",
+   "South America",
+   "Africa"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the capital of Australia?",
+  "options": [
+   "Sydney",
+   "Canberra",
+   "Melbourne",
+   "Perth"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which river flows through London?",
+  "options": [
+   "Seine",
+   "Danube",
+   "Thames",
+   "Rhine"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the capital of Italy?",
+  "options": [
+   "Rome",
+   "Milan",
+   "Venice",
+   "Naples"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which country has the city of Toronto?",
+  "options": [
+   "United States",
+   "Australia",
+   "England",
+   "Canada"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the highest mountain on Earth?",
+  "options": [
+   "K2",
+   "Mount Everest",
+   "Kilimanjaro",
+   "Mont Blanc"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which desert is the largest hot desert?",
+  "options": [
+   "Gobi",
+   "Kalahari",
+   "Sahara",
+   "Atacama"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the capital of Germany?",
+  "options": [
+   "Berlin",
+   "Munich",
+   "Hamburg",
+   "Frankfurt"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which country is shaped like a boot?",
+  "options": [
+   "Spain",
+   "Greece",
+   "Portugal",
+   "Italy"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the capital of Spain?",
+  "options": [
+   "Barcelona",
+   "Madrid",
+   "Seville",
+   "Valencia"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which continent is Brazil in?",
+  "options": [
+   "Africa",
+   "Asia",
+   "South America",
+   "Europe"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the capital of Kenya?",
+  "options": [
+   "Nairobi",
+   "Mombasa",
+   "Kampala",
+   "Addis Ababa"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "What gas do plants take in for photosynthesis?",
+  "options": [
+   "Oxygen",
+   "Nitrogen",
+   "Helium",
+   "Carbon dioxide"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the chemical symbol for water?",
+  "options": [
+   "O2",
+   "H2O",
+   "CO2",
+   "HO"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which planet is closest to the Sun?",
+  "options": [
+   "Venus",
+   "Mars",
+   "Mercury",
+   "Earth"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the boiling point of water at sea level in Celsius?",
+  "options": [
+   "100",
+   "90",
+   "212",
+   "50"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "How many legs does an insect have?",
+  "options": [
+   "4",
+   "8",
+   "10",
+   "6"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "Which organ pumps blood through the body?",
+  "options": [
+   "Lungs",
+   "Heart",
+   "Liver",
+   "Kidney"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What force keeps us on the ground?",
+  "options": [
+   "Magnetism",
+   "Friction",
+   "Gravity",
+   "Inertia"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the chemical symbol for gold?",
+  "options": [
+   "Au",
+   "Ag",
+   "Gd",
+   "Go"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which planet is known as the Red Planet?",
+  "options": [
+   "Jupiter",
+   "Saturn",
+   "Venus",
+   "Mars"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the largest planet in the solar system?",
+  "options": [
+   "Saturn",
+   "Jupiter",
+   "Neptune",
+   "Earth"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What do bees make?",
+  "options": [
+   "Milk",
+   "Silk",
+   "Honey",
+   "Wax paper"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is frozen water called?",
+  "options": [
+   "Ice",
+   "Steam",
+   "Fog",
+   "Dew"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which part of the cell holds its DNA?",
+  "options": [
+   "Membrane",
+   "Wall",
+   "Ribosome",
+   "Nucleus"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the closest star to Earth?",
+  "options": [
+   "Sirius",
+   "The Sun",
+   "Polaris",
+   "Vega"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which animal is a mammal?",
+  "options": [
+   "Shark",
+   "Frog",
+   "Whale",
+   "Eagle"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the plural of 'mouse'?",
+  "options": [
+   "Mice",
+   "Mouses",
+   "Meese",
+   "Mousen"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which word is a synonym of 'happy'?",
+  "options": [
+   "Sad",
+   "Angry",
+   "Tired",
+   "Joyful"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "What is the opposite of 'hot'?",
+  "options": [
+   "Warm",
+   "Cold",
+   "Bright",
+   "Wet"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "Which word is a verb?",
+  "options": [
+   "Table",
+   "Blue",
+   "Run",
+   "Quickly"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "What is the past tense of 'go'?",
+  "options": [
+   "Went",
+   "Goed",
+   "Gone",
+   "Going"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "How many letters are in the English alphabet?",
+  "options": [
+   "24",
+   "25",
+   "27",
+   "26"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "Which word is an adjective?",
+  "options": [
+   "Swim",
+   "Green",
+   "Slowly",
+   "Under"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the French word for 'thank you'?",
+  "options": [
+   "Bonjour",
+   "Merci",
+   "Oui",
+   "Salut"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the Spanish word for 'dog'?",
+  "options": [
+   "Gato",
+   "Casa",
+   "Perro",
+   "Libro"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "Which of these words rhymes with 'cat'?",
+  "options": [
+   "Hat",
+   "Cut",
+   "Cot",
+   "Kit"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "What is the opposite of 'early'?",
+  "options": [
+   "Soon",
+   "First",
+   "Quick",
+   "Late"
+  ],
+  "answer": 3
+ },
+ {
+  "q": "Which punctuation mark ends a question?",
+  "options": [
+   "Full stop",
+   "Question mark",
+   "Comma",
+   "Colon"
+  ],
+  "answer": 1
+ },
+ {
+  "q": "What is the plural of 'child'?",
+  "options": [
+   "Childs",
+   "Childes",
+   "Children",
+   "Childer"
+  ],
+  "answer": 2
+ },
+ {
+  "q": "Who wrote 'Romeo and Juliet'?",
+  "options": [
+   "William Shakespeare",
+   "Charles Dickens",
+   "Jane Austen",
+   "Mark Twain"
+  ],
+  "answer": 0
+ },
+ {
+  "q": "Which word means 'very big'?",
+  "options": [
+   "Tiny",
+   "Narrow",
+   "Brief",
+   "Enormous"
+  ],
+  "answer": 3
+ }
+]
