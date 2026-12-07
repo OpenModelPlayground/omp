@@ -55,7 +55,11 @@ impl Checkpoint {
             .into_iter()
             .map(|(name, value)| Ok((name, serde_json::from_value(value)?)))
             .collect::<Result<_>>()?;
-        Ok(Self { file, data_start: 8 + header_len, entries })
+        Ok(Self {
+            file,
+            data_start: 8 + header_len,
+            entries,
+        })
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
@@ -72,7 +76,9 @@ impl Checkpoint {
     }
 
     fn entry(&self, name: &str) -> Result<&Entry> {
-        self.entries.get(name).ok_or_else(|| WeightsError::Missing(name.to_owned()))
+        self.entries
+            .get(name)
+            .ok_or_else(|| WeightsError::Missing(name.to_owned()))
     }
 
     fn bytes(&self, name: &str) -> Result<Vec<u8>> {
@@ -89,12 +95,20 @@ impl Checkpoint {
         let bytes = self.bytes(name)?;
         let pairs = || bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]]));
         Ok(match self.entry(name)?.dtype.as_str() {
-            "F32" => bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect(),
+            "F32" => bytes
+                .chunks_exact(4)
+                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                .collect(),
             "BF16" => pairs().map(|h| f32::from_bits(u32::from(h) << 16)).collect(),
             "F16" => pairs().map(f16_to_f32).collect(),
             "F8_E4M3" => bytes.iter().map(|&b| E4M3[usize::from(b)]).collect(),
             "U8" => bytes.iter().map(|&b| f32::from(b)).collect(),
-            other => return Err(WeightsError::Dtype { name: name.to_owned(), dtype: other.to_owned() }),
+            other => {
+                return Err(WeightsError::Dtype {
+                    name: name.to_owned(),
+                    dtype: other.to_owned(),
+                });
+            }
         })
     }
 
@@ -118,7 +132,10 @@ impl Checkpoint {
             let amax = self.values(&amax_name)?;
             let denominator = self.values(&format!("{name}_outer_scale_denominator"))?;
             let factors: Vec<f32> = amax.iter().map(|a| a / denominator[0]).collect();
-            (decode_nvfp4(&self.bytes(name)?, &scale, &factors, experts), stored_columns * 2)
+            (
+                decode_nvfp4(&self.bytes(name)?, &scale, &factors, experts),
+                stored_columns * 2,
+            )
         } else {
             (decode_mxfp8(self.values(name)?, &scale), stored_columns)
         };
@@ -129,8 +146,9 @@ impl Checkpoint {
     }
 }
 
-const E2M1: [f32; 16] =
-    [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -6.0];
+const E2M1: [f32; 16] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -6.0,
+];
 
 /// NVFP4: two 4-bit codes per byte (low nibble first), one scale per 16 values, one factor per expert.
 fn decode_nvfp4(codes: &[u8], scale: &[f32], factors: &[f32], experts: usize) -> Vec<f32> {
@@ -148,7 +166,9 @@ fn decode_nvfp4(codes: &[u8], scale: &[f32], factors: &[f32], experts: usize) ->
 fn decode_mxfp8(mut values: Vec<f32>, scale: &[f32]) -> Vec<f32> {
     for (block, &s) in values.chunks_mut(32).zip(scale) {
         let factor = (s - 127.0).exp2();
-        block.iter_mut().for_each(|v| *v *= factor);
+        for value in block {
+            *value *= factor;
+        }
     }
     values
 }
@@ -197,6 +217,7 @@ fn f16_to_f32(half: u16) -> f32 {
 }
 
 #[cfg(test)]
+#[expect(clippy::float_cmp, reason = "decoded values are exact")]
 mod tests {
     use super::*;
 
