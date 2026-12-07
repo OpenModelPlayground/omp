@@ -5,7 +5,6 @@ import { clone, debounce, listOf } from './ui.js';
 const SAVE_MS = 600;
 const HISTORY = 200;
 
-export const TYPES = ['direction', 'expert', 'structure', 'merge'];
 // The API applies edits in this fixed order by type and returns them in it.
 export const ORDER = ['merge', 'direction', 'expert', 'structure'];
 
@@ -25,11 +24,6 @@ export function parseRef(ref) {
   if (ref === 'toml') return { kind: 'toml' };
   const i = ref.indexOf(':');
   return { kind: ref.slice(0, i), id: ref.slice(i + 1) };
-}
-
-// Gallery probe refs look like "gallery:refusal"; they share the "gallery" kind.
-export function probeRefOf(p) {
-  return p.gallery ? p.id : refOf('probe', p.id);
 }
 
 function normGallery(g) {
@@ -154,9 +148,6 @@ export function createStore(pid) {
     commit(state.edits.filter((e) => e.id !== id));
     closeRef(refOf('edit', id));
   }
-
-  // Order is fixed by type on the API side; kept so older callers do not break.
-  function moveEdit() {}
 
   const toggleEdit = (id) => {
     const e = state.edits.find((x) => x.id === id);
@@ -359,7 +350,7 @@ export function createStore(pid) {
 
   return {
     get, set, subscribe, load,
-    addEdit, updateEdit, removeEdit, moveEdit, toggleEdit, undo, redo, flush, saveText, reloadEdits, rename,
+    addEdit, updateEdit, removeEdit, toggleEdit, undo, redo, flush, saveText, reloadEdits, rename,
     addProbe, updateProbe, flushProbe, removeProbe, setProbe, reloadProbes, reloadBenches,
     addBench, updateBench, flushBench, removeBench,
     open: openRef, close: closeRef, select: openRef,

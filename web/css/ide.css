@@ -97,19 +97,10 @@ h3.sub { font-size: var(--t-sm); color: var(--muted); font-weight: 500; padding:
 .ed-body { display: grid; gap: var(--s-3); }
 .ed-body .field.row { grid-template-columns: 9.5em minmax(0, 1fr); }
 .ed-body .seam { margin: var(--s-2) 0; }
-.ed-body .range { max-width: 420px; }
 .ed-body select, .ed-body .field.row > input { max-width: 320px; }
 .ed-body .numlist input { max-width: 320px; }
 .ed-body .scale-ctl { max-width: 520px; }
-.opt-row { display: flex; align-items: center; gap: var(--s-3); min-height: 30px; }
-.opt-body { flex: 1; min-width: 0; }
-.opt-body .range { max-width: 380px; }
-.opt-body .scale-ctl { max-width: 488px; }
 .ends { display: flex; align-items: center; gap: var(--s-2); }
-.ends select { width: 5.5em; }
-.checks { display: flex; gap: var(--s-4); }
-.check { display: inline-flex; align-items: center; gap: 6px; font: 500 var(--t-sm)/1 var(--font-label); cursor: pointer; min-height: 28px; }
-.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .stack-v.tight { gap: 2px; }
 .title-input { font: 600 var(--t-lg)/1.2 var(--font-label) !important; max-width: 22em; background: transparent !important; border-color: transparent !important; padding-left: 4px !important; }
 .title-input:hover { border-color: var(--line) !important; }

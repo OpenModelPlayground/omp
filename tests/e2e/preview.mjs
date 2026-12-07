@@ -62,7 +62,6 @@ const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.is
 for (const f of walk(out).filter((f) => /\.(html|js)$/.test(f) && !/(preview|picker)\.js$/.test(f))) {
   let s = readFileSync(f, 'utf8');
   s = s.replaceAll('index.html', 'dashboard.html').replaceAll('project.html', 'index.html');
-  s = s.replace("q.get('panel')) ? q.get('panel')", "q.get('panel') || localStorage.getItem('omp.panel')) ? (q.get('panel') || localStorage.getItem('omp.panel'))");
   s = s.replace("const pid = q.get('id');", `const pid = q.get('id') || '${fixtures.project.id}';`);
   s = s.replace('<script src="config.js"></script>', '<script src="config.js"></script>\n<script src="preview.js"></script>\n<script src="picker.js"></script>');
   writeFileSync(f, s);

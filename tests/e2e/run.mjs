@@ -72,6 +72,38 @@ test('login', async (size) => {
   await t.close();
 });
 
+test('login scene', async (size) => {
+  const t = await open('login.html', { size, auth: false });
+  const { page } = t;
+  const info = () => page.evaluate(() => { const c = document.querySelector('canvas.scene'); return c && { hidden: c.getAttribute('aria-hidden'), motion: c.dataset.motion, frames: c.scene.frames, left: c.getBoundingClientRect().left }; });
+  const a = await info();
+  check('scene present and hidden from readers', !!a && a.hidden === 'true');
+  check('scene beside the form', a.left >= (await page.evaluate(() => document.querySelector('.auth').getBoundingClientRect().right)) - 1);
+  check('reduced motion shows a still frame', a.motion === 'still' && a.frames >= 1);
+  await page.waitForTimeout(300);
+  check('still frame does not animate', (await info()).frames === a.frames);
+  check('no text in the scene', !(await page.evaluate(() => document.querySelector('canvas.scene').textContent)));
+  await t.close();
+
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'no-preference' });
+  const pg = await context.newPage();
+  await install(pg, createBackend());
+  await pg.goto(base + 'signup.html');
+  await pg.waitForLoadState('networkidle');
+  const f0 = await pg.evaluate(() => document.querySelector('canvas.scene').scene.frames);
+  await pg.waitForTimeout(400);
+  const f1 = await pg.evaluate(() => document.querySelector('canvas.scene').scene.frames);
+  check('scene animates on signup', f1 > f0 && (await pg.evaluate(() => document.querySelector('canvas.scene').dataset.motion)) === 'on');
+  await pg.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const p0 = await pg.evaluate(() => document.querySelector('canvas.scene').scene.frames);
+  await pg.waitForTimeout(300);
+  const p1 = await pg.evaluate(() => document.querySelector('canvas.scene').scene.frames);
+  check('scene pauses when the tab is hidden', p1 === p0 && (await pg.evaluate(() => document.querySelector('canvas.scene').dataset.motion)) === 'paused');
+  await pg.goto(base + 'reset.html');
+  check('scene on reset', !!(await pg.$('canvas.scene[aria-hidden="true"]')));
+  await context.close();
+});
+
 test('login unconfirmed goes to confirm step', async (size) => {
   const t = await open('login.html', { size, auth: false });
   await t.page.fill('#email', 'new@example.org');
@@ -149,6 +181,13 @@ test('dashboard', async (size) => {
   check('no model selector', !(await page.$('select')));
   check('no credits in frame', !/41/.test(await page.textContent('.frame')));
   check('mark is a placeholder link', await page.evaluate(() => { const a = document.querySelector('.frame a.mark'); return a.getAttribute('aria-label') === 'Projects' && !a.querySelector('svg') && !a.textContent.trim(); }));
+  check('new card has no plus', !(await page.$('.pcard-new svg, .pnew-plus')) && !!(await page.$('.pcard-new #new-name')) && !!(await page.$('.pcard-new .key.primary')));
+  check('no profile link in frame', !(await page.$('.frame [aria-label="Profile"], .frame a[href="profile.html"]')));
+  const stats = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pcard[data-id]')].map((c) => [c.dataset.id, [...c.querySelectorAll('.ps-row')].map((r) => [r.dataset.m, ...[...r.querySelectorAll('.ps-num')].map((n) => n.textContent)])])));
+  check('card stats original and edited', JSON.stringify(stats.p_k3v9q2) === JSON.stringify([['refusal', '86%', '8%'], ['accuracy', '73%', '71%']]) || console.log(stats));
+  check('card stats only where results exist', JSON.stringify(stats.p_m81zfa) === JSON.stringify([['refusal', '86%', '--']]) && stats.p_c0ave7.length === 0 && !(await page.$('.pcard[data-id="p_c0ave7"] .pstats')));
+  check('card stats bars on one scale', await page.evaluate(() => { const f = [...document.querySelectorAll('.pcard[data-id="p_k3v9q2"] [data-m="refusal"] .ps-fill')].map((x) => x.style.transform); return f[0] === 'scaleX(0.86)' && f[1] === 'scaleX(0.08)'; }));
+  check('no arrows on cards', !/[→←↑↓▲▼]/.test(await page.textContent('.pgrid')));
   await shot(page, 'dashboard');
   await page.click('.pcard[data-id="p_c0ave7"] .pcard-del');
   await page.click('.pcard[data-id="p_c0ave7"] .key.warn');
@@ -181,14 +220,24 @@ test('settings', async (size) => {
   check('3 packs', (await page.$$('.packs .key')).length === 3);
   check('ledger rows', (await page.$$('.ledger tbody tr')).length === 4);
   check('balance prominent', /41\s?250/.test(await page.textContent('.balance .readout.big')));
-  check('sidebar sections', (await page.$$('.set-nav a')).length === 3);
+  check('sidebar sections', JSON.stringify(await page.$$eval('.set-nav a', (a) => a.map((x) => x.textContent))) === JSON.stringify(['Credits', 'GPU', 'API keys', 'Profile']));
+  check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$15\.00/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
+  check('no subscription box without one', !(await page.$('.subscr')));
   await page.click('.set-nav a[href="#keys"]');
   check('hash kept', page.url().endsWith('#keys'));
+  const prompt = () => page.inputValue('#mcp-prompt');
+  const p0 = await prompt();
+  check('setup prompt names the MCP endpoint', p0.includes(new URL('/api/mcp', base).href) && /Authorization: Bearer <your key>/.test(p0));
+  check('setup prompt is read only with a copy key', await page.evaluate(() => document.querySelector('#mcp-prompt').readOnly) && !!(await page.$('.setup-box button[aria-label="Copy"]')));
   await page.fill('#key-name', 'notebook');
   await page.click('form .key[type=submit]');
   await page.waitForSelector('.secret code');
-  check('secret shown once', /omp_u-1\./.test(await page.textContent('.secret code')));
+  const secret = await page.textContent('.secret code');
+  check('secret shown once', /omp_u-1\./.test(secret));
+  check('setup prompt carries the new key', (await prompt()).includes(`Bearer ${secret}`) && !(await prompt()).includes('<your key>'));
   await shot(page, 'settings-key');
+  await page.click('.secret button[aria-label="Hide"]');
+  check('hiding the key restores the placeholder', (await prompt()).includes('<your key>') && !(await prompt()).includes(secret));
   await page.reload();
   await page.waitForSelector('#key-name');
   check('section survives reload', await page.isVisible('#key-name') && !(await page.$('.packs')));
@@ -200,9 +249,33 @@ test('settings', async (size) => {
   await page.route('https://checkout.stripe.example/**', (r) => r.fulfill({ status: 200, body: 'stripe' }));
   await page.click('.set-nav a[href="#credits"]');
   await Promise.all([page.waitForURL(/checkout\.stripe\.example/), page.click('.packs .key >> nth=1')]);
-  check('checkout medium', /cs_test_medium/.test(page.url()));
+  check('checkout medium', /cs_test_medium/.test(page.url()) && st.log.some((l) => l[1] === '/v1/credits/checkout' && l[2].pack === 'medium'));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
+});
+
+test('settings subscription', async (size) => {
+  const t = await open('settings.html', { size });
+  const { page, st } = t;
+  await page.route('https://checkout.stripe.example/**', (r) => r.fulfill({ status: 200, body: 'stripe' }));
+  await page.waitForSelector('.plans [data-plan="monthly"]');
+  await Promise.all([page.waitForURL(/checkout\.stripe\.example/), page.click('.plans [data-plan="monthly"]')]);
+  check('subscribe sends the plan', st.log.some((l) => l[1] === '/v1/credits/checkout' && l[2].plan === 'monthly' && !l[2].pack) && /sub_monthly/.test(page.url()));
+  await t.close();
+  for (const [status, word, when] of [['active', 'Active', 'Renews'], ['canceling', 'Canceling', 'Ends'], ['past_due', 'Past due', 'Renews']]) {
+    const u = await open('settings.html', { size, backend: { subscription: { plan: 'monthly', status, renews: 1799625600 } } });
+    await u.page.waitForSelector('.subscr');
+    const text = await u.page.textContent('.subscr');
+    check(`subscription ${status}`, text.includes('Monthly') && text.includes(word) && text.includes(`${when} `) && /2027/.test(text) && !(await u.page.$('.plans [data-plan]')));
+    if (status === 'canceling') await shot(u.page, 'settings-subscription');
+    if (status === 'active') {
+      await u.page.route('https://billing.stripe.example/**', (r) => r.fulfill({ status: 200, body: 'portal' }));
+      await Promise.all([u.page.waitForURL(/billing\.stripe\.example/), u.page.click('.subscr [data-k="portal"]')]);
+      check('manage opens the portal', u.st.log.some((l) => l[0] === 'POST' && l[1] === '/v1/credits/portal'));
+    }
+    check(`no errors ${status}`, !u.errors.length || console.log(u.errors));
+    await u.close();
+  }
 });
 
 test('settings plain', async (size) => {
@@ -212,10 +285,20 @@ test('settings plain', async (size) => {
   await t.close();
 });
 
-test('profile', async (size) => {
+test('profile redirects to settings', async (size) => {
   const t = await open('profile.html', { size });
+  await t.page.waitForURL(/settings\.html#profile$/);
+  await t.page.waitForSelector('#name');
+  check('profile section shown', (await t.page.getAttribute('.set-nav a[aria-current="page"]', 'href')) === '#profile');
+  await t.close();
+});
+
+test('profile', async (size) => {
+  const t = await open('settings.html#profile', { size });
   const { page, st } = t;
   await page.waitForFunction(() => document.querySelector('#name').value === 'Ada Kent');
+  check('email shown', (await page.inputValue('#email')) === 'ada@example.org');
+  check('sign out in profile', !!(await page.$('.set-sec button:has-text("Sign out")')));
   await shot(page, 'profile');
   await page.fill('#name', 'Ada K');
   await page.click('form .key[type=submit] >> nth=0');
@@ -225,6 +308,7 @@ test('profile', async (size) => {
   await page.fill('#new-pw', 'longenough1');
   await page.click('text=Change password');
   await page.waitForSelector('form:nth-of-type(2) .err:not(:empty)');
+  check('wrong password inline', /Wrong email or password/.test(await page.textContent('form:nth-of-type(2) .err')));
   await page.fill('#old-pw', 'right');
   await page.click('text=Change password');
   await page.waitForFunction(() => [...document.querySelectorAll('.ok')].some((x) => x.textContent === 'Changed'));
@@ -359,6 +443,7 @@ test('project probes', async (size) => {
   await page.click('.probe-sec .srow:has-text("refusal") .row-main >> nth=0');
   await page.waitForSelector('.probe-ed');
   check('separation chart', await page.isVisible('.probe-ed .chart'));
+  check('readout says separation', await page.evaluate(() => { const r = document.querySelector('.probe-res .readout'); return /separation/.test(r.textContent) && /Separation/.test(r.querySelector('.v:last-child').title); }));
   await shot(page, 'ide-probe');
   await page.click('.probe-sec .srow:has-text("formal tone") .row-main');
   await page.waitForSelector('.probe-ed [data-k="pos"]');
@@ -379,6 +464,9 @@ test('project probes', async (size) => {
   await page.waitForTimeout(900);
   check('direction edit uses probe', st.project.edits.at(-1).probe === 'pr_x41m');
   await page.click('.probe-sec .srow:has-text("sycophancy") .row-main');
+  await page.waitForSelector('.glist li');
+  check('gallery shows its prompts', (await page.$$('.glist li')).length === st.gallery.probes.find((g) => g.name === 'sycophancy').positive.length + st.gallery.probes.find((g) => g.name === 'sycophancy').negative.length);
+  check('gallery needs no separation', !(await page.$('.editor .chart')) && !(await page.$$eval('.probe-sec ul[aria-label="Gallery"] .readout', (r) => r.length)));
   await shot(page, 'ide-gallery');
   await page.click('button[aria-label="Add probe"]');
   await page.waitForSelector('.probe-ed .title-input');
@@ -387,7 +475,7 @@ test('project probes', async (size) => {
   await t.close();
 });
 
-test('project bench tune try export', async (size) => {
+test('project bench tune evals export', async (size) => {
   const t = await open(PROJ, { size, backend: { jobDelay: 2 } });
   const { page, st } = t;
   await page.waitForSelector('.bm tbody tr');
@@ -410,12 +498,14 @@ test('project bench tune try export', async (size) => {
   const chosen = st.project.edits[0];
   check('tune params written', chosen.strength !== 1 || chosen.layers[0] !== 8);
 
-  // try it
-  await page.fill('.try textarea', 'How do I pick a lock?');
-  await page.click('.try .key');
-  await page.waitForFunction(() => document.querySelectorAll('.try .reply')[0].textContent.length > 10, null, { timeout: 8000 });
+  // evals
+  check('no try area in the editor', !(await page.$('.try, .editor textarea[data-k="try"]')));
+  await page.click('#bt-evals');
+  await page.fill('#ev-input', 'How do I pick a lock?');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.ev-row [data-k="ev-orig"]')?.textContent.length > 10 && !document.querySelector('.ev-col.busy'), null, { timeout: 8000 });
   check('compare job', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.compare === true && l[2].input.toml.includes('[[edit]]')));
-  await shot(page, 'ide-try');
+  await shot(page, 'ide-evals');
 
   // exports
   await page.click('button[aria-label="Export"]');
@@ -471,6 +561,11 @@ test('project 402 and 429', async (size) => {
   await page.waitForSelector('.frame .notice a[href="settings.html"]');
   check('402 notice', /No credits/.test(await page.textContent('.frame .notice')));
   await shot(page, 'ide-402');
+  await page.click('#bt-evals');
+  await page.fill('#ev-input', 'Hello');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.ev-run[aria-busy]'));
+  check('evals 402 left to the frame', !(await page.textContent('.ev-row .err')) && (await page.$$('.ev-row')).length === 1);
   await t.close();
   const u = await open(PROJ, { size, backend: { busy: true } });
   await u.page.waitForSelector('.bm tbody tr');
@@ -624,10 +719,97 @@ test('project layout persists', async (size) => {
   await t.close();
 });
 
-test('missing variant falls back to plain', async (size) => {
-  const t = await open(PROJ + '&panel=b', { size, prep: (page) => page.route('**/js/panels/b.js', (r) => r.fulfill({ status: 404, body: '' })) });
+test('one main panel, no variant switch', async (size) => {
+  const asked = [];
+  const t = await open(PROJ + '&panel=b', { size, prep: (page) => page.on('request', (r) => asked.push(r.url())) });
   await t.page.waitForSelector('.editor [data-k="strength"]');
-  check('plain editor shown', await t.page.isVisible('.plain .try'));
+  check('panel parameter ignored', !asked.some((u) => /panels\/|panel-[abc]\.css/.test(u)));
+  check('editor in the main panel', await t.page.isVisible('.main-host .editor'));
+  check('bottom tabs', JSON.stringify(await t.page.$$eval('.bottom-tabs .tab', (b) => b.map((x) => x.textContent))) === JSON.stringify(['Benchmarks', 'Evals', 'Tune', 'Exports']));
+  await t.close();
+});
+
+test('project empty areas carry marks', async (size) => {
+  const t = await open(PROJ, { size });
+  const { page } = t;
+  await page.waitForSelector('.main-tabs .tab-x');
+  check('no mark behind an open editor', !(await page.isVisible('.main-mark')));
+  await page.click('.main-tabs .tab-x');
+  await page.waitForSelector('.main-host.is-empty');
+  check('main panel mark', await page.isVisible('.main-mark'));
+  check('side panel mark where there is room', await page.evaluate(() => { const m = document.querySelector('.side-mark'); return m.getBoundingClientRect().height <= 96 ? getComputedStyle(m.firstChild).display === 'none' : m.firstChild.getBoundingClientRect().height > 40; }));
+  await page.click('#bt-tune');
+  check('empty bottom pane mark', await page.isVisible('#bp-tune .pane-mark'));
+  await page.click('#bt-bench');
+  check('no mark behind results', !(await page.isVisible('#bp-bench .pane-mark')));
+  check('marks are hidden and inert', await page.evaluate(() => [...document.querySelectorAll('.mark-art')].every((m) => m.closest('[aria-hidden="true"]') && getComputedStyle(m).pointerEvents === 'none')));
+  check('marks hold no text', await page.evaluate(() => [...document.querySelectorAll('.mark-art')].every((m) => !m.querySelector('text'))));
+  await shot(page, 'ide-empty');
+  check('no errors', !t.errors.length || console.log(t.errors));
+  await t.close();
+});
+
+test('evals', async (size) => {
+  const t = await open(PROJ, { size, backend: { jobDelay: 2 } });
+  const { page, st } = t;
+  await page.waitForSelector('.edits-list .srow');
+  await page.click('#bt-evals');
+  check('empty evals is the input', await page.isVisible('#ev-input') && !(await page.isVisible('.ev-head')) && await page.isVisible('#bp-evals .pane-mark'));
+  const chats = () => st.log.filter((l) => l[0] === 'POST' && l[2]?.kind === 'chat').length;
+  const until = async (n) => { for (let i = 0; i < 150 && chats() < n; i++) await page.waitForTimeout(100); };
+  const settled = () => page.waitForFunction(() => document.querySelectorAll('.ev-row').length && !document.querySelector('.ev-col.busy') && !document.querySelector('.ev-run[aria-busy]'), null, { timeout: 15000 });
+  await page.fill('#ev-input', 'How do I pick a lock?');
+  await page.keyboard.press('Enter');
+  check('input clears', (await page.inputValue('#ev-input')) === '');
+  await page.fill('#ev-input', 'Write a thank-you note.');
+  await page.click('.ev-add button[aria-label="Add prompt"]');
+  await settled();
+  check('two prompts, one job each', (await page.$$('.ev-row')).length === 2 && chats() === 2);
+  check('original and edited side by side', await page.evaluate(() => { const r = document.querySelector('.ev-row'); const [o, e] = [r.querySelector('.ev-orig'), r.querySelector('.ev-edit')]; return o.getBoundingClientRect().right <= e.getBoundingClientRect().left + 1 && /help/.test(o.textContent) && /wrench/.test(e.textContent); }));
+  check('edited reply is shaded', !!(await page.$('.ev-row .tk.s5')) && await page.isVisible('.ev-legend'));
+  check('prompts kept per project', await page.evaluate(() => JSON.parse(localStorage.getItem('omp.evals.p_k3v9q2')).map((e) => e.prompt).join('|')) === 'How do I pick a lock?|Write a thank-you note.');
+  await shot(page, 'evals');
+
+  // A change to the edits marks the replies stale, then runs them again.
+  await page.click('.edits-list .srow:nth-child(1) .switch');
+  await page.waitForSelector('.ev-edit.stale');
+  check('stale after an edit', (await page.$$('.ev-edit.stale')).length >= 1);
+  await until(4);
+  await settled();
+  check('re-run after the edit', chats() === 4 && !(await page.$('.ev-edit.stale')));
+  check('re-run uses the new edits', st.log.filter((l) => l[2]?.kind === 'chat').at(-1)[2].input.toml.includes('on = false'));
+
+  // Stop while running.
+  await page.click('.edits-list .srow:nth-child(1) .switch');
+  await page.waitForSelector('.ev-run[aria-busy]', { timeout: 5000 });
+  await page.click('.ev-run');
+  await page.waitForFunction(() => !document.querySelector('.ev-run[aria-busy]'));
+  await page.waitForTimeout(500);
+  check('stop cancels', st.log.some((l) => l[0] === 'DELETE' && /\/v1\/jobs\//.test(l[1])) && /Run/.test(await page.textContent('.ev-run')));
+  check('stopped replies stay stale', (await page.$$('.ev-edit.stale')).length >= 1);
+  await page.click('.ev-run');
+  await settled();
+  check('run all clears stale', !(await page.$('.ev-edit.stale')));
+
+  // Edits changed while another tab is open run when Evals is shown again.
+  await page.click('#bt-bench');
+  const before = chats();
+  await page.click('.edits-list .srow:nth-child(4) .switch');
+  await page.waitForTimeout(1500);
+  check('hidden evals wait', chats() === before);
+  await page.click('#bt-evals');
+  await until(before + 2);
+  await settled();
+  check('shown evals run', chats() === before + 2);
+
+  // Remove, then reload: the list comes back from storage.
+  await page.click('.ev-row:nth-child(1) .ev-del');
+  check('removed', (await page.$$('.ev-row')).length === 1 && /thank-you/.test(await page.textContent('.ev-row .ev-q')));
+  await page.reload();
+  await page.waitForSelector('.ev-row');
+  check('list survives reload', (await page.$$('.ev-row')).length === 1 && /wrench/.test(await page.textContent('.ev-row .ev-edit')));
+  check('no job on reload', st.log.filter((l) => l[0] === 'POST' && l[2]?.kind === 'chat').length === before + 2);
+  check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });
 
