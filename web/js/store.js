@@ -6,6 +6,15 @@ const SAVE_MS = 600;
 const HISTORY = 200;
 
 export const TYPES = ['direction', 'expert', 'structure', 'merge'];
+// The API applies edits in this fixed order by type and returns them in it.
+export const ORDER = ['merge', 'direction', 'expert', 'structure'];
+
+// Built-in benchmark tiers: listed with custom benchmarks, run the same way, not editable.
+export const TIERS = [
+  { id: 'instant', name: 'Instant', builtin: true },
+  { id: 'quick', name: 'Quick', builtin: true },
+  { id: 'full', name: 'Full', builtin: true },
+];
 
 export function refOf(kind, id) {
   return kind === 'toml' ? 'toml' : `${kind}:${id}`;
@@ -105,7 +114,7 @@ export function createStore(pid) {
       case 'direction':
         return { type, on: true, probe: firstProbe, mode: 'remove', strength: 1, layers: [8, 14], targets: ['attn'] };
       case 'expert':
-        return { type, on: true, layers: [12, 12], experts: [], mode: 'mute', amount: 1 };
+        return { type, on: true, layers: [12, 12], experts: [0], mode: 'mute', amount: 1 };
       case 'structure':
         return { type, on: true, loop_passes: m.loop.passes, loop_range: [m.loop.start, m.loop.end], experts_per_token: m.expertsPerToken };
       case 'merge': {
@@ -120,7 +129,12 @@ export function createStore(pid) {
   function addEdit(type, extra = {}) {
     const id = newId();
     const e = { id, ...defaults(type), ...extra };
-    commit([...state.edits, e]);
+    const rank = (t) => ORDER.indexOf(t);
+    const edits = state.edits.slice();
+    let at = edits.length;
+    while (at > 0 && rank(edits[at - 1].type) > rank(e.type)) at--;
+    edits.splice(at, 0, e);
+    commit(edits);
     openRef(refOf('edit', id));
     return id;
   }
@@ -141,15 +155,8 @@ export function createStore(pid) {
     closeRef(refOf('edit', id));
   }
 
-  function moveEdit(id, to) {
-    const from = state.edits.findIndex((e) => e.id === id);
-    to = Math.max(0, Math.min(state.edits.length - 1, to));
-    if (from < 0 || from === to) return;
-    const edits = state.edits.slice();
-    const [e] = edits.splice(from, 1);
-    edits.splice(to, 0, e);
-    commit(edits);
-  }
+  // Order is fixed by type on the API side; kept so older callers do not break.
+  function moveEdit() {}
 
   const toggleEdit = (id) => {
     const e = state.edits.find((x) => x.id === id);
@@ -291,6 +298,50 @@ export function createStore(pid) {
     set({ benches: listOf(await api.listBenches(pid), 'benches') });
   }
 
+  const benchSaves = new Map();
+
+  async function addBench(extra = {}) {
+    const n = state.benches.length + 1;
+    const body = { name: `bench ${n}`, kind: 'refusal', items: [], ...extra };
+    const r = await api.createBench(pid, body);
+    const b = { ...body, ...(r.bench || r) };
+    set({ benches: [...state.benches, b] });
+    openRef(refOf('bench', b.id));
+    return b;
+  }
+
+  function updateBench(id, patch) {
+    set({ benches: state.benches.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
+    let d = benchSaves.get(id);
+    if (!d) {
+      d = debounce(() => saveBench(id), SAVE_MS);
+      benchSaves.set(id, d);
+    }
+    d();
+  }
+
+  async function saveBench(id) {
+    const b = state.benches.find((x) => x.id === id);
+    if (!b) return;
+    try {
+      await api.putBench(pid, id, { name: b.name, kind: b.kind, items: b.items });
+      set({ saveError: null });
+    } catch (e) {
+      set({ saveError: e.message });
+    }
+  }
+
+  async function flushBench(id) {
+    benchSaves.get(id)?.cancel();
+    await saveBench(id);
+  }
+
+  async function removeBench(id) {
+    await api.deleteBench(pid, id);
+    set({ benches: state.benches.filter((b) => b.id !== id) });
+    closeRef(refOf('bench', id));
+  }
+
   /* ---- tabs ---- */
 
   function openRef(ref) {
@@ -310,6 +361,7 @@ export function createStore(pid) {
     get, set, subscribe, load,
     addEdit, updateEdit, removeEdit, moveEdit, toggleEdit, undo, redo, flush, saveText, reloadStack, rename,
     addProbe, updateProbe, flushProbe, removeProbe, setProbe, reloadProbes, reloadBenches,
+    addBench, updateBench, flushBench, removeBench,
     open: openRef, close: closeRef, select: openRef,
   };
 }

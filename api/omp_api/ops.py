@@ -427,7 +427,7 @@ def checkout(user, pack):
 
 
 def list_gallery(user):
-    return {"gallery": jobs.GALLERY}
+    return {"probes": jobs.GALLERY}
 
 
 PROMPTS = strings(MAX_PROMPTS, MAX_PROMPT_CHARS, min_items=0)

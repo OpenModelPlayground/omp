@@ -814,11 +814,12 @@ export function mount(el, ctx) {
 
   /* ---------- lifecycle ---------- */
 
-  let lastH = 0;
+  let lastSize = '';
   const ro = new ResizeObserver(() => {
-    if (draw.clientHeight !== lastH) { lastH = draw.clientHeight; render(); }
+    const k = draw.clientHeight + 'x' + (root.clientWidth > 860);
+    if (k !== lastSize) { lastSize = k; render(); }
   });
-  ro.observe(draw);
+  ro.observe(root);
 
   function update(state) {
     st = state;

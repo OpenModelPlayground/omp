@@ -14,7 +14,12 @@ export async function start(pid, kind, input, { onProgress } = {}) {
     if (e.status === 402 || e.status === 429) notice(e.status === 402 ? 'credits' : 'busy');
     throw e;
   }
-  const id = r.job_id || r.id;
+  if (r.cached) {
+    const state = { status: 'done', result: r.result };
+    onProgress?.(state);
+    return { id: null, kind, state, cancelled: false, promise: Promise.resolve(r.result), cancel: async () => {} };
+  }
+  const id = r.job_id;
   const job = { id, kind, state: { status: r.status || 'queued', progress: r.progress || null }, cancelled: false };
   running.set(id, job);
   emit();

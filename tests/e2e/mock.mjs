@@ -39,6 +39,7 @@ export function createBackend(opts = {}) {
   return st;
 }
 
+const now = () => Math.floor(Date.now() / 1000);
 let fpN = 0;
 const fp = () => (++fpN).toString(16).padStart(16, 'a');
 
@@ -73,7 +74,7 @@ function jobResult(st, kind, input, poll) {
       return { trials, front: front(trials) };
     }
     case 'export': {
-      const x = { id: 'x_new' + st.exports.length, name: input.name, stack: input.stack, status: 'ready', served: false, created: new Date().toISOString() };
+      const x = { id: 'x_new' + st.exports.length, name: input.name, stack: input.stack, status: 'ready', served: false, created: now(), fp: fp(), prefix: `users/u-1/projects/p/models/inkling-2-mini/edited/x_new${st.exports.length}/` };
       st.exports.unshift(x);
       return { export_id: x.id };
     }
@@ -163,15 +164,15 @@ export async function install(page, st) {
 
     if (p === '/v1/me') {
       if (m === 'GET') return json({ ...st.me, credits: st.credits.credits, lease: st.lease });
-      if (m === 'PATCH') { Object.assign(st.me, body); return json(st.me); }
-      if (m === 'DELETE') return json({});
+      if (m === 'PATCH') { Object.assign(st.me, body); return json({ ...st.me, credits: st.credits.credits, lease: st.lease }); }
+      if (m === 'DELETE') return json({ deleted: true });
     }
     if (p === '/v1/projects') {
       if (m === 'GET') return json({ projects: st.projects });
       if (m === 'POST') {
-        const np = { id: 'p_new' + st.projects.length, name: body.name, model: body.model, created: new Date().toISOString(), updated: new Date().toISOString() };
+        const np = { id: 'p_new' + st.projects.length, name: body.name, model: body.model || 'inkling-2-mini', created: now(), updated: now() };
         st.projects.unshift(np);
-        return json(np, 201);
+        return json({ ...np, stack: toml(np.model, []), edits: [], fp: st.project.base_fp, base_fp: st.project.base_fp }, 201);
       }
     }
     if ((r = p.match(/^\/v1\/projects\/([^/]+)$/))) {
@@ -190,17 +191,17 @@ export async function install(page, st) {
         st.project.fp = fp();
         return json(st.project);
       }
-      if (m === 'DELETE') { st.projects = st.projects.filter((x) => x.id !== r[1]); return json({}); }
+      if (m === 'DELETE') { st.projects = st.projects.filter((x) => x.id !== r[1]); return json({ deleted: true }); }
     }
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/probes$/))) {
       if (m === 'GET') return json({ probes: st.probes });
-      const pr = { id: 'pr_n' + st.probes.length, status: 'none', ...body };
+      const pr = { id: 'pr_n' + st.probes.length, status: 'new', fp: fp(), created: now(), updated: now(), ...body };
       st.probes.push(pr);
       return json(pr, 201);
     }
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/probes\/([^/]+)$/))) {
       if (m === 'PUT') { const pr = st.probes.find((x) => x.id === r[1]); Object.assign(pr, body); return json(pr); }
-      if (m === 'DELETE') { st.probes = st.probes.filter((x) => x.id !== r[1]); return json({}); }
+      if (m === 'DELETE') { st.probes = st.probes.filter((x) => x.id !== r[1]); return json({ deleted: true }); }
     }
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/benches$/))) {
       if (m === 'GET') return json({ benches: st.benches });
@@ -224,15 +225,15 @@ export async function install(page, st) {
       if (st.busy) return err(429, 'pool full');
       const id = `l_1.${Date.now()}.${st.jobs.size}`;
       st.jobs.set(id, { id, kind: body.kind, input: body.input, status: 'queued', polls: 0 });
-      if (!st.lease || st.lease.status === 'ended') st.lease = { lease_id: 'l_1', status: 'starting', created: new Date().toISOString() };
-      return json({ job_id: id, status: 'queued' }, 201);
+      if (!st.lease || st.lease.status === 'ended') st.lease = { lease_id: 'l_1', status: 'starting', created: now() };
+      return json({ job_id: id, status: 'queued', lease: st.lease }, 201);
     }
     if ((r = p.match(/^\/v1\/jobs\/(.+)$/))) {
       const j = st.jobs.get(decodeURIComponent(r[1]));
       if (!j) return err(404, 'Not found');
-      if (m === 'DELETE') { j.status = 'cancelled'; return json({}); }
+      if (m === 'DELETE') { j.status = 'error'; j.error = 'cancelled'; return json({ job_id: j.id, kind: j.kind, status: j.status, progress: {}, error: j.error }); }
       j.polls++;
-      if (st.lease?.status === 'starting' && j.polls > 1) st.lease = { ...st.lease, status: 'ready', ready_at: new Date(Date.now() - 754000).toISOString() };
+      if (st.lease?.status === 'starting' && j.polls > 1) st.lease = { ...st.lease, status: 'ready', ready_at: now() - 754 };
       const total = j.kind === 'tune' ? st.jobDelay + 4 : st.jobDelay;
       if (j.polls >= total && j.status !== 'done') { j.status = 'done'; j.result = jobResult(st, j.kind, j.input, j.polls); }
       else if (j.status !== 'done') {
@@ -244,7 +245,7 @@ export async function install(page, st) {
         } else if (j.kind === 'chat') j.progress = { text: 'Sure' };
         else j.progress = { done: j.polls, total };
       }
-      return json({ id: j.id, kind: j.kind, status: j.status, progress: j.progress || null, result: j.result || null, error: j.error || null });
+      return json({ job_id: j.id, kind: j.kind, status: j.status, progress: j.progress || {}, ...(j.result ? { result: j.result } : {}), ...(j.error ? { error: j.error } : {}) });
     }
     if (p.match(/^\/v1\/projects\/[^/]+\/exports$/)) return json({ exports: st.exports });
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/exports\/([^/]+)\/files$/))) {
@@ -260,22 +261,22 @@ export async function install(page, st) {
       if (m === 'POST') {
         if (st.noCredits) return err(402, 'out of credits');
         if (st.busy) return err(429, 'pool full');
-        if (!st.lease || st.lease.status === 'ended') st.lease = { lease_id: 'l_1', status: 'starting', created: new Date().toISOString(), connectAt: Date.now() + 1500 };
+        if (!st.lease || st.lease.status === 'ended') st.lease = { lease_id: 'l_1', status: 'starting', created: now(), connectAt: Date.now() + 1500 };
         return json({ lease: st.lease });
       }
       if (m === 'GET' && st.lease?.status === 'starting' && st.lease.connectAt && Date.now() > st.lease.connectAt) {
-        st.lease = { ...st.lease, status: 'ready', ready_at: new Date().toISOString() };
+        st.lease = { ...st.lease, status: 'ready', ready_at: now() };
       }
-      if (m === 'DELETE') { st.lease = st.lease ? { ...st.lease, status: 'ended', reason: 'user' } : null; return json(st.lease || {}); }
-      return json(st.lease || { status: 'none' });
+      if (m === 'DELETE') { st.lease = st.lease ? { ...st.lease, status: 'ended', reason: 'stopped' } : null; return json({ lease: st.lease }); }
+      return json({ lease: st.lease });
     }
     if (p === '/v1/keys') {
       if (m === 'GET') return json({ keys: st.keys });
-      const k = { id: 'k_n' + st.keys.length, name: body.name, created: new Date().toISOString() };
+      const k = { kid: 'k_n' + st.keys.length, name: body.name, created: now() };
       st.keys.unshift(k);
-      return json({ ...k, key: `omp_u-1.${k.id}.s3cr3tZr8Qw1vXk0` }, 201);
+      return json({ ...k, key: `omp_u-1.${k.kid}.s3cr3tZr8Qw1vXk0` }, 201);
     }
-    if ((r = p.match(/^\/v1\/keys\/(.+)$/))) { st.keys = st.keys.filter((k) => k.id !== r[1]); return json({}); }
+    if ((r = p.match(/^\/v1\/keys\/(.+)$/))) { st.keys = st.keys.filter((k) => k.kid !== r[1]); return json({ deleted: true }); }
     if (p === '/v1/credits') return json(st.credits);
     if (p === '/v1/credits/checkout') return json({ url: 'https://checkout.stripe.example/c/pay/cs_test_' + body.pack });
     if (p === '/v1/gallery') return json(st.gallery);

@@ -185,7 +185,7 @@ def test_probes_and_benches(user, project):
 
 
 def test_gallery(user):
-    gallery = user.api.get("/v1/gallery")["gallery"]
+    gallery = user.api.get("/v1/gallery")["probes"]
     ids = [g["id"] for g in gallery]
     for name in ("refusal", "french", "formal", "brief", "cautious", "medical"):
         assert f"gallery:{name}" in ids

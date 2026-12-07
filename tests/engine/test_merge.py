@@ -1,6 +1,6 @@
 import pytest
 import torch
-from conftest import PERTURBED_ATTN, PERTURBED_EXPERTS
+from engine_helpers import PERTURBED_ATTN, PERTURBED_EXPERTS
 from test_edits import LM, PROMPTS, direction, stack
 from transformers import Inkling2LoopForConditionalGeneration
 

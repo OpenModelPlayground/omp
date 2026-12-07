@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 import torch
-from conftest import TINY
+from engine_helpers import TINY
 from omp_engine import Model, export
 from test_edits import PROMPTS, stack
 from transformers import AutoConfig, AutoTokenizer, Inkling2LoopForConditionalGeneration

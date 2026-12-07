@@ -91,7 +91,9 @@ test('direction: column, range drag, peak drag, keyboard', async (size) => {
   check('direction fields', await page.isVisible('.pa-ctl [data-k="strength"]'));
   check('no shared layer strip', !(await page.$('.pa-ctl .scale')));
   check('try-it present', await page.isVisible('.pa-try textarea[data-k="try"]'));
-  check('marks for e1, e2, e4', (await page.$$('.pa-svg .lane')).length === 3);
+  check('marks for e1 and e2', (await page.$$('.pa-svg .lane')).length === 2);
+  check('merge shades the plates', (await page.$$('.pa-svg .merge .mfill')).length === 48);
+  check('switched-off structure leaves trained loop', (await page.$$('.pa-svg .ring')).length === 3);
   check('selected range lit', (await page.$$('.pa-svg .slab.in')).length === 7);
   // Tent: the peak layer's bar is the widest.
   const widths = await page.$$eval('.pa-svg .lane.sel .lmk', (rs) => rs.map((r) => +r.getAttribute('width')));
@@ -203,13 +205,19 @@ test('structure: rings, loop range, experts per token', async (size) => {
   await page.waitForTimeout(SAVE);
   check('switched on', edit(st, 'e3').on === true);
   // Fewer passes removes rings.
-  await page.click('.pa-svg .ring[data-h="ring0"] .hit', { force: true, position: { x: 2, y: 40 } }).catch(async () => {
-    await page.focus('.pa-svg [data-h="ring0"]');
-    await page.keyboard.press('Enter');
-  });
+  const rb = await page.locator('.pa-svg .ring[data-h="ring0"] .ring-line').boundingBox();
+  await page.mouse.click(rb.x + 1, rb.y + rb.height / 2);
   await page.waitForTimeout(SAVE);
   check('one pass', edit(st, 'e3').loop_passes === 1);
   check('one ring left', (await page.$$('.pa-svg .ring:not(.ghost)')).length === 1);
+  await page.focus('.pa-svg [data-h="ring2"]');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(SAVE);
+  check('keyboard adds passes', edit(st, 'e3').loop_passes === 3 && (await page.$$('.pa-svg .ring:not(.ghost)')).length === 3);
+  await page.focus('.pa-svg [data-h="ring1"]');
+  await page.keyboard.press(' ');
+  await page.waitForTimeout(SAVE);
+  check('two passes', edit(st, 'e3').loop_passes === 2);
   // Narrow the loop: drag its end up to layer 12 (whole blocks only).
   const k = await center(page, '.pa-svg [data-h="lb"]');
   const to = await layerPt(page, 11);
@@ -312,11 +320,11 @@ test('try it and keyboard reach', async (size) => {
     seen.push(await page.evaluate(() => {
       const a = document.activeElement;
       const cs = getComputedStyle(a);
-      return { h: a.getAttribute('data-h'), ring: cs.boxShadow !== 'none' || cs.outlineStyle !== 'none' };
+      return { h: a.getAttribute('data-h'), tag: a.tagName, k: a.dataset?.k, cls: a.getAttribute('class'), ring: cs.boxShadow !== 'none' || cs.outlineStyle !== 'none' };
     }));
   }
   check('knobs reachable by Tab', ['a', 'b', 'pk'].every((k) => seen.some((x) => x.h === k)));
-  check('focus visible', seen.every((x) => x.ring));
+  check('focus visible', seen.every((x) => x.ring) || console.log(seen.filter((x) => !x.ring)));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });

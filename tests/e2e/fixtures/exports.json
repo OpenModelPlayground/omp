@@ -7,7 +7,8 @@
    "fp": "9f1c2ab04de37710",
    "status": "ready",
    "served": true,
-   "created": "2026-12-06T12:00:00Z"
+   "created": 1796558400,
+   "prefix": "users/u-1/projects/p_k3v9q2/models/inkling-2-mini/edited/x_r2d/"
   },
   {
    "id": "x_p0e",
@@ -16,7 +17,8 @@
    "fp": "1111",
    "status": "ready",
    "served": false,
-   "created": "2026-12-04T09:30:00Z"
+   "created": 1796376600,
+   "prefix": "users/u-1/projects/p_k3v9q2/models/inkling-2-mini/edited/x_p0e/"
   }
  ]
 }

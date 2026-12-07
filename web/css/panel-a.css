@@ -31,7 +31,7 @@
 .pa-svg .pa-hatch-acc { stroke: var(--accent); stroke-width: 1.8; }
 .pa-svg .pa-hatch-ink-bg, .pa-svg .pa-hatch-acc-bg { fill: transparent; }
 .pa-svg .merge { pointer-events: none; }
-.pa-svg .merge .mfill { opacity: 0.55; }
+.pa-svg .merge .mfill { opacity: 0.3; }
 .pa-svg .merge.sel .mfill { opacity: 0.9; }
 .pa-svg .merge.off .mfill { opacity: 0.35; }
 .pa-svg .medge { stroke: var(--fg); stroke-width: 1; opacity: 0.5; }

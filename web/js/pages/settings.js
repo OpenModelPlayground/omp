@@ -51,7 +51,7 @@ async function loadCredits() {
     clear(packs);
     for (const p of listOf(c.packs, 'packs')) {
       const label = `${fmt(p.credits)} credits`;
-      const price = p.price_label || (p.price != null ? money(p.price, p.currency) : '');
+      const price = p.price_cents != null ? money(p.price_cents, p.currency) : '';
       const b = h('button.key', { type: 'button', 'data-pack': p.id }, label, price ? h('span.muted', price) : null);
       b.addEventListener('click', () => busy(b, async () => {
         creditErr.textContent = '';

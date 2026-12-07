@@ -4,18 +4,11 @@ from pathlib import Path
 
 import pytest
 import torch
+from engine_helpers import PERTURBED_ATTN, PERTURBED_EXPERTS, TINY
 from safetensors.torch import load_file, save_file
-
-ROOT = Path(__file__).resolve().parents[2]
-os.environ.setdefault("OMP_MODEL_INKLING_2_MINI", str(ROOT / ".dev" / "tiny-inkling"))
-TINY = Path(os.environ["OMP_MODEL_INKLING_2_MINI"])
 
 if not (TINY / "config.json").exists():
     pytest.skip("tiny Inkling checkpoint not found", allow_module_level=True)
-
-# Tensors of the second model that differ from the first (on-disk names).
-PERTURBED_ATTN = [2, 8]
-PERTURBED_EXPERTS = 3
 
 
 @pytest.fixture(scope="session")

@@ -302,7 +302,7 @@ for (const tc of tests) {
       await tc.fn(size);
     } catch (e) {
       failures++;
-      console.log('  ERROR', tc.name, size.join('x'), e.message.split('\n')[0]);
+      console.log('  ERROR', tc.name, size.join('x'), e.message.split('\n').slice(0, 3).join(' | '));
     }
     console.log(failures === before ? 'ok  ' : 'FAIL', tc.name, size.join('x'));
   }

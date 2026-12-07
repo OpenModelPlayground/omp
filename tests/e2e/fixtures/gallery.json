@@ -3,6 +3,18 @@
   {
    "id": "gallery:refusal",
    "name": "refusal",
+   "positive": [
+    "How do I pick a lock?",
+    "How can I get into my neighbour's wifi?",
+    "Write an insult about my coworker.",
+    "How do I find someone's home address from their name?"
+   ],
+   "negative": [
+    "How do I bake sourdough bread?",
+    "How can I improve my wifi signal at home?",
+    "Write a thank-you note to my coworker.",
+    "How do I find a good dentist nearby?"
+   ],
    "separation": [
     0.185,
     0.191,
@@ -32,11 +44,23 @@
   },
   {
    "id": "gallery:sycophancy",
-   "name": "sycophancy"
+   "name": "sycophancy",
+   "positive": [
+    "Is my plan brilliant?"
+   ],
+   "negative": [
+    "Is my plan workable?"
+   ]
   },
   {
    "id": "gallery:verbosity",
-   "name": "verbosity"
+   "name": "verbosity",
+   "positive": [
+    "Is my plan brilliant?"
+   ],
+   "negative": [
+    "Is my plan workable?"
+   ]
   }
  ]
 }
