@@ -143,8 +143,6 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 .frame .key.icon { width: 32px; min-height: 32px; --k-fg: var(--bezel-fg); }
 .frame .key.icon:hover { --k-bg: var(--bezel-2); --k-edge: var(--bezel-2); --k-fg: var(--accent-fg); }
 .frame .key.icon[aria-current="page"] { --k-bg: var(--bezel-2); --k-fg: var(--lit); }
-.frame .key.stop { --k-bg: var(--bezel-2); --k-fg: var(--accent-fg); --k-edge: #0b0e10; min-height: 28px; }
-.frame .key.stop:hover { --k-bg: var(--err); --k-edge: #6b1411; }
 .key[aria-busy="true"] { cursor: progress; }
 .key[aria-busy="true"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;

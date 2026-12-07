@@ -69,7 +69,10 @@ def make_handler(conf, ctx):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             if self.command != "HEAD":
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
 
         def proxy(self, url):
             n = int(self.headers.get("Content-Length") or 0)
@@ -155,6 +158,7 @@ def worker_env(kind, conf):
             os.path.join(ROOT, p) for p in ("shared", "engine", "worker")
         )
         env.setdefault("OMP_DEVICE", "cpu")
+        env.setdefault("OMP_NUM_THREADS", "2")
         env.setdefault("OMP_MODEL_INKLING_2_MINI", os.path.join(ROOT, ".dev", "tiny-inkling"))
         cave = os.path.join(ROOT, ".dev", "tiny-caveling")
         if "OMP_MODEL_CAVELING_2_MINI" not in env and not os.path.exists(cave):

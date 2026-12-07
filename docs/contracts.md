@@ -171,7 +171,7 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 | `humps` | `probe_id`, `stack` | `{hist}` under that stack |
 | `bench` | `tier` (`instant`, `quick`, `full`, `custom`), `stack`, `bench_id?` | the tier's result; also cached as a `RESULT` item |
 | `chat` | `messages`, `stack` (TOML, or `""` for original), `compare?`, `max_tokens?` | `{text}` or the `compare` shape; `progress.text` while running |
-| `agent` | `messages`, `stack` | `{steps}` (tools: `calculator`, `clock`, `count`, `web_fetch`, `code`); `progress.steps` while running |
+| `agent` | `messages`, `stack`, `max_tokens?` | `{steps}`, each `{type: "text", text}`, `{type: "call", name, args}` or `{type: "result", name, content}`; the last `text` step is the answer (tools: `calculator`, `clock`, `count`, `web_fetch`, `code`); `progress.steps` while running |
 | `tune` | `stack`, `edit_id`, `method`, `trials` | `{trials, front}`; `progress.trials` while running |
 | `export` | `stack`, `name` | writes S3; creates the `EXPORT` item; `{export_id}` |
 

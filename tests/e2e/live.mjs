@@ -18,7 +18,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const WORKER = opt('--worker', 'real');
 const EPORT = process.env.OMP_LIVE_EMULATOR_PORT || '9597';
-const JOB_S = WORKER === 'real' ? 240 : 30;
+const JOB_S = WORKER === 'real' ? 600 : 30;
 
 let failures = 0, passes = 0;
 function check(name, cond, info) {
@@ -240,7 +240,7 @@ try {
   /* ---------- billing and stop ---------- */
   console.log('lease');
   const before = (await http('GET', '/api/v1/me', { token: tok })).body.credits;
-  await sleep(8000);
+  await sleep(WORKER === 'real' ? 20000 : 8000); // the real worker bills every 15 s
   const after = (await http('GET', '/api/v1/me', { token: tok })).body.credits;
   check('credits decrease while the GPU is ready', after < before, { before, after });
   r = await http('DELETE', '/api/v1/lease', { token: tok });

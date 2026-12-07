@@ -241,8 +241,10 @@ export function benchEditor(ctx, b) {
   run.addEventListener('click', () => { ctx.layout.showBottom('bench'); R.run(bk.key); });
   const table = h('table.bm.bm-one');
   const results = h('div.bench-res', table);
+  let mounted = false;
   const paint = () => {
-    if (!results.isConnected && unsub) { unsub(); unsub = null; return; }
+    if (results.isConnected) mounted = true;
+    else if (mounted) { unsub?.(); unsub = null; return; }
     const r = R.get(bk.key);
     run.disabled = r.running;
     if (r.running) run.setAttribute('aria-busy', 'true'); else run.removeAttribute('aria-busy');

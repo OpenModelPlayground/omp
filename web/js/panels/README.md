@@ -14,29 +14,41 @@ ctx.model              model facts: { id, name, layers, hidden, experts,
 ctx.models             MODELS (js/models.js); ctx.loopBounds(model) -> valid loop ends
 ctx.store              get(), subscribe(fn) -> unsubscribe, set(patch)
                        addEdit(type, extra) -> id, updateEdit(id, patch) (undefined
-                       removes an optional key), removeEdit(id), moveEdit(id, index),
+                       removes an optional key), removeEdit(id), moveEdit(id, index) (no-op:
+                       edits keep the fixed order merge, direction, expert, structure),
                        toggleEdit(id), undo(), redo(), flush() -> current TOML
                        addProbe(), updateProbe(id, patch), flushProbe(id),
                        setProbe(id, patch), removeProbe(id), reloadProbes(),
-                       reloadBenches(), open(ref), close(ref), select(ref)
+                       reloadBenches(), addBench(extra) -> id (opens bench:<id>),
+                       updateBench(id, patch) (debounced PUT), flushBench(id),
+                       removeBench(id), rename(name), open(ref), close(ref), select(ref)
                        Every stack change is one undo step and autosaves (debounced PATCH).
 ctx.api                js/api.js: one function per HTTP route
 ctx.jobs               start(kind, input, {onProgress}) -> job {id, promise, cancel()}
                        run(kind, input, opts) -> result; fraction(state) -> 0..1 | null
                        402 and 429 are reported in the frame automatically.
 ctx.tune               start(editId, method, trials), stop(), choose(trialIndex)
+ctx.bench              shared benchmark results (js/project/results.js); keys are
+                       tier ids or "custom:<id>": run(key), runAll(), list(state),
+                       get(key) -> {orig, edit, running, fraction, error},
+                       anyRunning(), subscribe(fn) -> unsubscribe
 ctx.controls           shared builders (each returns an Element):
                        editEditor(ctx, edit), directionEditor, expertEditor,
                        structureEditor, mergeEditor, probeEditor(ctx, probe),
                        galleryView(ctx, g), probeResults(probe), tuneControl(ctx, edit),
-                       tryIt(ctx), mountEditor(el, ctx) -> {update, destroy},
+                       benchEditor(ctx, bench), tryIt(ctx),
+                       mountEditor(el, ctx) -> {update, destroy},
                        rangeNum, layerRange, layerOptional, ratioOptional, optional,
                        segField, selectField, probePicker, checks, numberList,
                        loopRange, promptList, separationChart, histChart, tuneChart,
                        editLabel(edit, state), editTitle(type), editLayers(edit, model),
                        miniScale(edit, model), probeName(state, ref), itemFor(state, ref)
+                       instruments: probeTiles, pictoPicker, fader, layerStrip,
+                       targetBlocks, expertGrid, loopDiagram, countCells, blendBar,
+                       optionalInst, choiceList, parseChoices, normChoice
 ctx.ui                 h(), icon(), key(), iconKey(), toggle(), seg(), readout(), fmt(), busy()
-ctx.refOf(kind, id), ctx.parseRef(ref)   refs: "edit:e1", "probe:pr_x", "gallery:refusal", "toml"
+ctx.refOf(kind, id), ctx.parseRef(ref)   refs: "edit:e1", "probe:pr_x", "gallery:refusal", "bench:b_x" or
+                       "bench:quick", "toml"
 ctx.layout             showBottom('bench'|'tune'|'exports'), setTabsVisible(bool)
 
 state (passed to update):

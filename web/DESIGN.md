@@ -73,17 +73,22 @@
 ## Spacing, radius, shadow
 
 - Spacing base: 4px; scale 4, 8, 12, 16, 24, 32, 48.
-- Radius: 3px (keys, inputs, readouts, tabs) and 999px (switch track only).
+- Radius: 3px (keys, inputs, readouts, tabs) and 999px (switch track only). One exception: `--r-lg` 16px for the trial composer and the user's chat bubble, which follow the shape of a chat client.
 - Shadow approach: defined edge only. Keys carry a 1px edge plus a 2px darker bottom edge; readouts carry an inset 1px dark top edge. No diffuse drop shadows anywhere; popovers use the bezel colour edge and a 2px hard offset line beneath, no blur.
 
 ## Layout and composition
 
 - Grid: application frame. A 44px bezel bar across the top of every page. The IDE is a three-panel grid (side | main / bottom) with draggable seams; sizes persist in localStorage.
 - Spacing rhythm: 4-8px inside a control group, 16px between groups, 24-32px between page sections; seams instead of boxes.
-- Signature layout move: the frame bar is the instrument's display strip. It holds the GPU readout, credit readout, stop key, settings and profile on every page after login, so account state never moves.
+- Signature layout move: the frame bar is the instrument's display strip. Left: a neutral placeholder box for the mark (a link to Projects) and the project name, which is renamed in place (click or Enter turns it into an input of the same type; Enter or blur saves, Escape cancels, an empty name reverts). Right: the runtime control, settings and profile on every page after login.
+- Runtime control (after Colab's Connect button): one joined key with a chevron. Off = accent "Connect"; starting = "Connecting" with the sweep line; ready = "GPU" plus the running time in a lit readout. The key or the chevron opens a bezel popover: state, running time, credits, rate per hour, time left, idle timeout, Disconnect (or Connect) and "Buy credits". Jobs still connect on their own. The balance is not in the frame; it is the main readout on the settings page.
 - Auth pages: the same frame bar (without account controls); the form sits in a 27rem surface column on the left, closed by a seam, the same shape as the IDE side panel. No centred card.
 - Plain main panel: editor on the left, try-it in a panel-grey column on the right; under 860px of panel width the try-it moves below the editor (container query).
-- Density: dense. Scanning: F; the stack sits top-left.
+- Density: dense. Scanning: F; the edits list sits top-left.
+- Side panel: Edits, Probes (with Gallery), Benchmarks. Edits render in the API's fixed order (merge, direction, expert, structure); there is no reordering. Benchmarks list the three built-in tiers as fixed rows and custom benchmarks with their kind and a delete key; a row opens its editor as a main-panel tab.
+- Dashboard: a card grid (the one place cards are allowed). The first card creates a project: a + key, a name field and Create; the model defaults to Inkling 2 Mini. Each project card shows name, model and last change, opens on click and has a delete key.
+- Settings: a 15rem sidebar (Credits, GPU, API keys) beside one section at a time; the section is kept in the URL hash. Credits leads with the balance in a large lit readout and the GPU time it buys, then packs and history.
+- Trial: one centred reading column (max 46rem). Before the first message the composer sits in the middle; after it, it docks at the bottom. The composer is one rounded box: an auto-growing textarea, then a row with the model picker, the Chat/Agent switch and a round send key that becomes stop. Enter sends, Shift+Enter breaks the line. User messages are soft right-aligned bubbles; replies are plain text; agent steps are collapsible blocks. A + key starts a new chat.
 - Responsive: desktop-first (1024px is the narrowest IDE target); under 900px the side panel stacks above the main panel.
 
 ## Components and states
@@ -95,7 +100,10 @@
 - Segmented control: a row of joined keys; selected key = select fill and accent text.
 - Tables and lists: text left, numbers right in tabular figures; rows separated by line seams, no zebra.
 - Tabs: semi-condensed 13px; active tab = surface fill joined to the panel below, inactive = sunk.
-- Overlays: popover menus only (add edit, model picker); dialog only for account deletion. Focus moves in and returns to the trigger; Escape closes.
+- Instruments (editor bodies): controls are drawn as bench hardware, at the standard set by the layer strip. Probe tiles carry a mini separation trace; modes are pictogram keys (the selected one lit in the bezel); strength is a fader with a lit readout; the layer strip carries a peak knob and a source pin; targets are a block diagram (Attention, MLP); experts are a paint grid; structure is a loop diagram with pass keys; merge ratios are crossfaders; expert counts are cell rows. Every drag has a key equivalent and commits one undo step on release.
+- Benchmark results: one table. Rows are benchmarks with plain measure names (Refusals, Drift, Accuracy, Score); columns Original and Edited, each a number then a bar on the same scale; the verdict is a word (Better, Worse, Same, Fewer, More) with a check or cross icon, so it never relies on colour. Run per row and Run all. No arrows. Custom benchmarks are rows like the built-ins.
+- Benchmark editor: name, kind (Refusal or Choice) and Run in the header; refusal = a prompt list (paste, or drop .txt/.json/.jsonl); choice = question rows with lettered options and a radio for the correct one (paste or drop JSON). The bottom panel shows results only.
+- Overlays: popover menus only (add edit, model picker, runtime); dialog only for account deletion. Focus moves in and returns to the trigger; Escape closes.
 - Empty states: the action itself (an "Add" key or the create form) stands in the empty space. No sentences.
 - Loading: readouts show "--" until a value arrives; running jobs show a thin progress line on the key that started them.
 - Errors: the API's short message, inline next to what failed. 402 shows "No credits" with a "Buy" link; 429 shows "GPU busy".
@@ -119,7 +127,7 @@
 ## Accessibility
 
 - Contrast: AA verified for every text pair above. Focus: visible ring on every control; never obscured by the frame.
-- Keyboard: all controls reachable; stack rows reorder with Alt+Up/Down and with Move keys (non-drag alternative); seams resize with arrow keys; Ctrl/Cmd+Z and Shift+Z for stack undo and redo outside text fields.
+- Keyboard: all controls reachable; instruments are sliders, radios or toggles with arrow, Space and Enter handling; seams resize with arrow keys; Ctrl/Cmd+Z and Shift+Z for stack undo and redo outside text fields.
 - Targets: at least 24px; icon keys 28px.
 - Colour independence: on/off is a switch position plus state; selection is fill plus a left notch in the bezel colour; the trade-off front is filled markers joined by a line, other trials hollow.
 - Reduced motion: honoured.
@@ -150,7 +158,7 @@
 
 ## Cards and surfaces
 
-- No cards. Areas are panel grey separated by seams; work areas (editors, lists, inputs) are surface. Nothing nests a bordered box inside another bordered box.
+- No cards, except the project grid on the dashboard. Areas are panel grey separated by seams; work areas (editors, lists, inputs) are surface. Nothing nests a bordered box inside another bordered box.
 
 ## Slop audit
 
@@ -159,7 +167,10 @@
 - Defects fixed: a class collision that collapsed the layer scale; "null" text in the tune header; benchmark form overlapping the table at 1024px; profile actions stretched full width.
 - Checked: accent outside 250-320; no gradients; no cream; primary face is not on the ban list; no all-caps labels, no eyebrows, no numbered markers; no dot separators or status dots; no cards, no side-tab borders, no diffuse shadows; tabular numerals in every number column; focus visible; one signature (readouts).
 
+- Revision 2026-12-07: removed the credits readout and stop key from the frame (one runtime control instead); no status dots added for the runtime (state is the label); no arrow glyphs in results; no helper text in the new editors; cards limited to the dashboard.
+
 ## Changelog
 
 - 2026-12-07: first version. Bench direction, tokens, components, IDE frame.
 - 2026-12-07: screenshot pass; auth side column, plain panel two columns, chart sizes, markers instead of edge bars.
+- 2026-12-07: owner review. Placeholder mark, in-place rename, gear icon, runtime Connect control, dashboard cards, settings sidebar, instruments for every editor, Edits in fixed order, benchmark results table and editor, chat-style trial.
