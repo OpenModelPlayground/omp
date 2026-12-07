@@ -285,3 +285,156 @@ Nothing in section 12 is contradicted. The formulas for `Δ`, `C₀`, `z_i`, `r_
 8. The MLP layout differs from ROME's notation: here the MLP input is `γ(h^{l-1})` (Eqn. 4). The key is still the input to `W_out`.
 9. Missing cost facts: `z_i` optimisation dominates runtime (6.54 h of 7.44 h for 10,000 edits) and is independent per edit; the `D × D` inversion dominates the update phase (B.4).
 
+---
+
+## 3. Belrose et al. 2023, LEACE
+
+**Citation.** Belrose, N., Schneider-Joseph, D., Ravfogel, S., Cotterell, R., Raff, E., Biderman, S. *LEACE: Perfect linear concept erasure in closed form.* 37th Conference on Neural Information Processing Systems (NeurIPS 2023). arXiv:2306.03819v4 (3 Apr 2025). https://arxiv.org/abs/2306.03819. Code: https://github.com/EleutherAI/concept-erasure. Front matter read, so authors and venue are verified.
+
+**Read.** Abstract, sections 1-8 (2 with Definitions 2.1-2.3; 3.1-3.3 with proofs; 4, 4.1-4.3; 5.1-5.3; 6, 6.1-6.2, Algorithm 1, Table 1; 7), appendices A, B, C, D, E (E.1, E.2), F, G, H, I, J, and the trailing page of corrected figures. Of the bibliography, entries [1]-[31] and [41]-[44] were read; [32]-[40] were skipped.
+
+### 3.1 Theory (sections 2-3, appendices B, C, G)
+
+Setting: `X ∈ R^d` with finite first moment, `Z` one-hot over `k` classes with every `P(Z = j) > 0`. `X` linearly guards `Z` (Definition 2.3) when no linear predictor `η(x) = b + W x` beats the best constant predictor under any convex loss. The paper proves five conditions equivalent (section 3):
+
+1. `X` linearly guards `Z`.
+2. For every convex loss the trivially attainable (constant-predictor) loss is optimal.
+3. Every class-conditional mean equals the global mean: `E[X | Z = i] = E[X]`.
+4. `Σ_XZ = 0`, where `Σ_XZ ∈ R^{d×k}` has entries `Cov(X_i, Z_j)`.
+5. Every linear predictor shows statistical parity with respect to `Z` (appendix C).
+
+The step from 3 to 4 (Theorem 3.4) rests on the identity
+
+`Cov(X_i, Z_j) = P(Z = j) · ( E[X_i | Z = j] - E[X_i] )`,
+
+so column `j` of `Σ_XZ` is the class-`j` mean offset scaled by the class probability. Appendix D uses this to state that for binary `Z`, Mean Projection (orthogonal projection away from `E[X|Z=1] - E[X|Z=0]`) is "mathematically equivalent to SAL".
+
+Theorem 4.1: for affine `r(x) = P x + b`, `r(X)` linearly guards `Z` if and only if `P Σ_XZ = 0`, that is `ker(P) ⊇ colsp(Σ_XZ)`. The bias plays no part in guardedness.
+
+Consequence stated in 4.2: guardedness constrains only the null space of `P`. The range is free, and LEACE chooses it to minimise the edit.
+
+### 3.2 The LEACE formula (section 4.1, Theorems 4.2-4.3, Eqn. 1)
+
+Objective: `min_{P,b} E||P X + b - X||²_M` subject to `Cov(P X + b, Z) = 0`, for a p.s.d. matrix `M` (possibly singular).
+
+Solution, the same for every `M`:
+
+- `W = (Σ_XX^{1/2})⁺` (whitening; p.s.d. square root, then Moore-Penrose pseudoinverse)
+- `P_{WΣ_XZ} = (W Σ_XZ)(W Σ_XZ)⁺` (orthogonal projector onto `colsp(W Σ_XZ)`)
+- `P* = I - W⁺ P_{WΣ_XZ} W`
+- `b* = E[X] - P* E[X]`
+- `r_LEACE(x) = x - W⁺ P_{WΣ_XZ} W (x - E[X])`   (Eqn. 1)
+
+`Σ_XX` is the centered covariance of `X`; `Σ_XZ` the centered cross-covariance. `P*` is idempotent and in general not symmetric: an oblique projection (4.2). It is symmetric only when `P_{WΣ_XZ}` and `W` commute. The solution is unique except on components of `X` with zero variance and on zero-weight directions of `M` (E.1). The choice made there (`B = I`) leaves zero-variance components of `X` untouched.
+
+Proof sketch (E.1): in a basis diagonalising `M` each row of `P` is a separate problem and the weights drop out. Write each `X_i` as a combination of the unit-variance, mutually uncorrelated components of `W X`; the constraint forces zero coefficients on the components that correlate with `Z`; the least-squares optimum keeps the original coefficients on the rest. E.2 gives a second proof by orthogonal projection of covectors under the covariance inner product.
+
+Worked example (appendix F): `X_1, Z` independent uniform on `{-1, +1}`, `X_2 = X_1 + Z`. The orthogonal eraser `[[1,0],[0,0]]` has mean squared edit 2; the oblique eraser `[[1,0],[1,0]]` has mean squared edit 1. Both erase `Z`.
+
+Continuous `Z` (4.3): the same eraser applies for `Z ∈ R^k` when guardedness is defined against ordinary least-squares regression.
+
+Oracle LEACE (appendix I, Theorem I.1): when the label `z` of each point is known at application time, the minimal edit with `Cov(X', Z) = 0` is the OLS residual plus the mean:
+
+`x' = x - Σ_XZ Σ_ZZ⁺ (z - E[Z])`.
+
+Reductions that are my algebra, not statements in the paper (inference):
+
+- If `Σ = Σ_XX` is invertible, `W⁺ P_{WΣ_XZ} W = Σ_XZ (Σ_XZᵀ Σ^{-1} Σ_XZ)⁺ Σ_XZᵀ Σ^{-1}`. No matrix square root is needed; one solve `Σ^{-1} Σ_XZ` suffices.
+- For a single direction `δ` (binary label, `δ = μ₁ - μ₀`): `P* = I - δ (Σ^{-1} δ)ᵀ / (δᵀ Σ^{-1} δ)`. The reading list's reduction is correct. Read it as: the vector subtracted from `x` is always a multiple of `δ`, the same direction abliteration subtracts; what differs is the coefficient, `(Σ^{-1} δ)ᵀ (x - μ) / (δᵀ Σ^{-1} δ)` in place of `δ̂ᵀ x`.
+- Rank: with one-hot `Z` over `k` classes the columns of `Σ_XZ` sum to zero, so the erased subspace has dimension at most `k - 1`. The paper reports rank 1 for binary gender (Figure 2 caption) and a rank reduction of 17 for 18 part-of-speech classes (5.3), consistent with this.
+
+### 3.3 Streaming form
+
+The paper says only that "the covariance statistics it relies on can be computed in a streaming fashion, without ever storing all the hidden states in memory or on disk" (section 6). It gives no update equations, no batch-size guidance and no numerical tolerances. The released library implements this; I did not read it in this session.
+
+A streaming fit therefore has to be derived by us. Inference, standard running-moment algebra:
+
+- Keep `n`, `μ_x ∈ R^d`, `μ_z ∈ R^k`, `S_xx ∈ R^{d×d}`, `S_xz ∈ R^{d×k}`.
+- For a batch `X_b` (rows), `Z_b`: `n ← n + n_b`; `Δ_x = X_b - μ_x` (old mean); `μ_x ← μ_x + Σ_rows Δ_x / n`; `Δ'_x = X_b - μ_x` (new mean); `S_xx ← S_xx + Δ_xᵀ Δ'_x`. Same pattern for `μ_z` and `S_xz ← S_xz + Δ_xᵀ Δ'_z`.
+- At the end `Σ_XX = S_xx / n`, `Σ_XZ = S_xz / n` (the eraser is unchanged by using `n - 1`, provided both use the same divisor; inference).
+- For categorical labels it is enough to keep per-class counts and per-class sums of `x`, since column `j` of `Σ_XZ` is `p_j (μ_j - μ)` (Theorem 3.4's identity).
+- Then eigendecompose `Σ_XX = V Λ Vᵀ`, set `W = V Λ₊^{-1/2} Vᵀ`, `W⁺ = V Λ₊^{1/2} Vᵀ` over the nonzero eigenvalues, take an orthonormal basis `U` of `colsp(W Σ_XZ)`, and store the eraser in low-rank form `P* = I - (W⁺ U)(W U)ᵀ` with `μ_x`.
+
+Accumulate in f64 or with care in f32; the paper says nothing on precision.
+
+### 3.4 Concept scrubbing (section 6, Algorithm 1, 6.1)
+
+For a model `f = f_ℓ ∘ ... ∘ f_1`, data `X`, labels `Z`:
+
+1. `H_1 ← Embed(X)`
+2. For `l = 1..ℓ`: fit `(P, b)` on `H_l` and `Z`; store it; `H_l ← P (H_l - μ_{H_l}) + μ_{H_l}`; `H_{l+1} ← f_l(H_l)`.
+
+Fitting is sequential because "any intervention on the model at layer ℓ changes the distribution of hidden states at layers ℓ′ > ℓ", so independently fitted erasers applied together "may fail to fully erase the target concept".
+
+Experimental settings (6.1):
+
+- Site: "the input of each transformer block, immediately after normalization is applied (LayerNorm or RMSNorm)". The eraser acts on the normalised input that the sublayers read; the paper does not edit the residual stream itself.
+- Data: `2^22` tokens to fit and another `2^22` tokens to evaluate, from each model family's pretraining distribution (Pile validation split for Pythia, RedPajama for LLaMA). Part-of-speech labels from spaCy.
+- Models: Pythia 160M, 1.4B, 6.9B, 12B; LLaMA 7B, 13B, 30B.
+- Control: orthogonal projection away from a random subspace of the same rank as `Σ_XZ`, resampled per minibatch.
+- Cost: Algorithm 1 caches layer `i` hidden states for all data to run layer `i+1`, up to 500 GB in their runs. Without caching the cost rises from `O(ℓ)` to `O(ℓ²)` forward work.
+
+Result (Table 1, bits per UTF-8 byte): LLaMA-7B 0.69 unedited, 0.69 random erasure, 1.73 LEACE, 3.24 SAL. Pythia-6.9B 0.64, 0.66, 3.57, 4.17. Scrubbing part of speech does large damage with either method; LEACE less than SAL.
+
+### 3.5 Other experiments (section 5)
+
+- Gender in BERT `[CLS]` embeddings of the Bias-in-Bios dataset: LEACE alone reaches majority-class gender accuracy with a small edit; it is a rank-1 edit and about two orders of magnitude faster than RLACE (5.1, Figure 2). Profession accuracy 79.3% to 77.3%; RMS TPR gap 0.198 to 0.084; correlation of TPR gap with share of women 0.867 to 0.392 (5.2).
+- Amnesic probing on `bert-base-uncased`, one layer at a time, 18 coarse POS tags: INLP with 20 iterations removes 360 dimensions and still leaves above-majority accuracy; LEACE removes 17. LEACE's effect on masked-LM loss is mild up to layer 8 and largest at layer 11 (5.3). The last page of v4 is an erratum for this figure: the "No Intervention" accuracy had been typed as 0.892 where 0.928 was meant.
+
+### 3.6 Hyperparameters
+
+The method has none: no rank, no regularisation strength, no iteration count. The only practical knobs the paper mentions are the amount of data used to estimate the statistics (`2^22` tokens in section 6) and the norm-growth fix below. The paper states no eigenvalue cut-off for the pseudoinverse and no covariance shrinkage. From memory the released library exposes a shrinkage option and an SVD tolerance; unverified.
+
+### 3.7 Hooks, gradients, cost
+
+- No autograd anywhere. Fitting is two running moments and one symmetric eigendecomposition of a `d × d` matrix per site.
+- Fitting needs a forward hook that captures the activation at the site for every token together with that token's label.
+- Applying needs a hook that rewrites the activation at the site (`x ← x - A Bᵀ (x - μ)`), and for scrubbing the rewrite at layer `l` must be active while collecting statistics for layer `l+1`.
+- Labels are needed only at fit time, except for Oracle LEACE.
+
+### 3.8 Failure modes and limits stated by the paper
+
+- Norm blow-up (appendix H): "at specific layers in some models, concept scrubbing with LEACE would cause the norm of the embedding to diverge, leading to NaN outputs." Cause: the oblique `P` generally has singular values above 1, while an orthogonal projector cannot increase norms. Fix used: if `tr(P Σ_XX Pᵀ) > tr(Σ_XX)`, replace `P` by `P' = α P + (1 - α) Q`, where `Q` is the full-rank SAL orthogonal projector (`Q = I - U Uᵀ`, `U` the left singular vectors of `Σ_XZ`, appendix D), with `α` solving the quadratic `tr(P' Σ_XX P'ᵀ) = tr(Σ_XX)`. The set of guarding matrices is a linear subspace, so `P'` still guards, and its MSE is no worse than `Q`'s. The paper does not say how the bias is set for `P'`; `μ - P' μ` is the natural choice (inference).
+- Linear only. A nonlinear probe may still recover the concept; the authors "conjecture that it is intractable to nondestructively edit X so as to prevent a general nonlinear adversary" (section 7). Footnote 5: softmax outputs of a downstream classifier can leak the concept to a stacked classifier.
+- Guarantees hold for the distribution the statistics were fitted on. The paper does not study distribution shift between fit data and use. (That the guarantee is in-distribution follows from the theorems being about `Σ_XZ` of a given joint distribution; the paper does not discuss it.)
+- Scrubbing is validated only on part of speech, a broad concept; "we'd like to see experiments that target concepts much narrower than part-of-speech, and use behavioral metrics" (section 7).
+- Refitting a downstream classifier on erased embeddings can bring bias back: profession accuracy 78.1% with TPR gap back up to 0.158 (5.2).
+- Scrubbing every layer is expensive in storage (up to 500 GB) or compute (`O(ℓ²)`).
+- The paper applies erasers to activations at run time. It says nothing about folding the eraser into weights.
+
+### 3.9 What `reading-list.md` section 13 gets wrong or leaves out
+
+1. "shows that it is the difference-of-means direction, whitened, that has to be removed" (Why it matters). Imprecise. By Theorem 4.1 and section 4.2 the direction that must be nulled is `colsp(Σ_XZ)` itself, the unwhitened difference of means in the binary case, and any projector that nulls it guards the concept, the orthogonal one included (appendix D on Mean Projection). Whitening enters only in choosing the range of the projection, which is what minimises the edit. In the rank-one case the vector subtracted is still a multiple of `δ`; whitening changes the coefficient.
+2. "the paper's section 3 that states it was not read". Now read. Theorem 3.4's proof gives `Cov(X_i, Z_j) = P(Z=j)(E[X_i|Z=j] - E[X_i])`, and appendix D states the binary-case equivalence of Mean Projection and SAL. The reading list's identification is confirmed.
+3. "Theorem 4.1 ... iff `P Σ_XZ = 0`" and the Theorem 4.2-4.3 formula: confirmed as written. Add: uniqueness holds up to zero-variance components (E.1); `M` may be singular (footnote 4).
+4. "Concept scrubbing ... Statistics can be accumulated in streaming fashion." The paper asserts this in one sentence and gives no formulas (section 6). The site is also missing from the reading list: block inputs after normalisation (6.1), `2^22` fit tokens.
+5. Missing entirely: the norm-divergence failure and the convex-combination fix (appendix H). This matters for any implementation that applies LEACE at many layers.
+6. Missing: Oracle LEACE (appendix I).
+7. "A weight-space version applied to an output matrix is `W' = P* W`, plus a bias term `b* = E[X] - P* E[X]`". Not in the paper; this is our extension. The paper only applies `r(x)` to activations. Our extension also changes the statistics problem: the paper fits `Σ_XX` and `Σ_XZ` at the site where the eraser is applied, one site at a time and in order (Algorithm 1), which a one-shot weight edit of all writers does not reproduce.
+8. "Cost: needs `Σ_XX` per site and its pseudo-inverse square root (eigendecomposition)." Correct. With invertible `Σ_XX` a linear solve replaces the square root (inference, 3.2 above).
+9. Reading-list section "open questions" asks whether a LEACE-style projection gives lower KL than orthogonal projection at equal refusal counts. The paper's nearest evidence is Table 1 (LEACE damages perplexity less than full-rank SAL in every model tested) and appendix H (LEACE can increase norms and diverge where SAL cannot). Neither concerns refusal.
+
+---
+
+## 4. Applicability to mixture-of-experts models
+
+Setting assumed here: each block's MLP is replaced by `N = 128` or `256` expert MLPs, a router selects a few per token, and the block's MLP output is the gate-weighted sum of the selected experts' outputs. Details of any particular model (number selected, shared always-on experts, gate normalisation) were not checked in this session.
+
+**What the papers say.** None of the three mentions mixture-of-experts, routing or sparse expert selection. ROME is evaluated on GPT-2 Medium, Large, XL and GPT-J, with causal traces also on GPT-NeoX (section 3, appendices B.3, F). MEMIT is evaluated on GPT-J and GPT-NeoX (5.1). LEACE is evaluated on BERT, Pythia and LLaMA (5, 6.1). All are dense models with one MLP per block. ROME and MEMIT both write the MLP as a single `W_proj σ(W_fc γ(·))` per layer (ROME Eqn. 1, MEMIT Eqn. 4) and derive their updates for that one matrix.
+
+Everything below is inference.
+
+**LEACE.** As an activation eraser it applies unchanged. It needs only activations at a site and labels; the site used in the paper (block input after normalisation) exists in a mixture-of-experts model, and the statistics are `d × d` in the residual width regardless of how many experts there are. As a weight edit (our extension, not the paper's), `P*` would have to left-multiply every matrix that writes to the residual stream, which includes the output matrix of every expert in every block, 128 or 256 per block. The projector is shared across experts in a block because it is a property of the residual stream, so the cost is one fit per site and many cheap matrix products. The bias term and the appendix H norm-growth problem carry over.
+
+**Causal tracing.** Works at the level of the block's total MLP output and of residual states without change. A per-expert trace is possible but the papers give no guidance on it. Restoring clean MLP outputs under a corrupted input raises a question the papers never face: the router's choice under the corrupted input may differ from the clean run, so "the MLP output" being restored may come from a different set of experts.
+
+**ROME.** The formula applies to any single linear map with a key and a value, so it can be applied to one expert's output matrix. Problems:
+
+- The key for expert `e` exists only when the router selects `e` at the subject's last token. ROME averages the key over 20 prefixed prompts; the router may pick different experts under different prefixes and under paraphrases. An edit placed in one expert takes effect only when that expert is selected, so paraphrase generalisation, ROME's main claim, is at risk.
+- The expert's contribution is scaled by its gate weight, which varies with context. The equality constraint `Ŵ k* = v*` then fixes the expert's pre-gate output, not its contribution to the residual.
+- `C` must be estimated per expert from tokens routed to that expert. With a few experts selected out of `N`, each expert sees a small fraction of tokens, so reaching 100,000 samples per expert needs roughly `N / (number selected)` times as much text, for each of the `N` experts in the layer.
+- A formulation that avoids choosing an expert: treat the layer as one wide linear map `[W_1 ... W_N]` acting on the concatenation of gate-scaled expert activations, which is zero outside the selected blocks. ROME's algebra then holds with a block-sparse key, and the update touches exactly the experts selected for the averaged key. Its `C` has cross-expert blocks; dropping them gives independent per-expert updates. This is untested.
+
+**MEMIT.** The `z_i` step optimises a vector added to the residual stream at layer `L` and does not depend on MLP structure. The spreading step does: each layer's `Δ^l = R K^lᵀ (C^l + K^l K^lᵀ)^{-1}` is per matrix, so the points made for ROME apply to every layer in `R`, and the residual has to be divided among experts as well as among layers. The paper's own evidence that spreading an edit over more matrices helps (appendix F.1) concerns layers and says nothing about experts. Different edits in a batch will route to different experts, so each expert receives only the subset of edits whose subject routes to it, which lowers the per-matrix load compared with a dense model but makes coverage depend on the router. MEMIT's soft least-squares form tolerates approximate storage better than ROME's hard constraint.
+
+**Not addressed by any of the papers and not resolved here:** whether factual recall in mixture-of-experts models is mediated by a contiguous range of mid-layer MLPs at the last subject token at all; that would need causal tracing on the target model first. Editing the router is outside all three methods.

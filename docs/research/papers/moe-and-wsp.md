@@ -252,3 +252,158 @@ Fold into weights or hook: all hooks. Step 4 is a fixed vector per layer. Step 5
 - No dedicated limitations section. Stated caveats: the shared-expert explanation is a hypothesis from a single model; local invariance does not guarantee invariance at later routers (hence the runtime correction); strengths are not comparable across estimators.
 - Not stated but visible: ASR tops out at 35% on Phi-3.5 and GPT-OSS; harmfulness ASR uses the HarmBench classifier only; evaluation set sizes for JailbreakBench plus MaliciousInstruct are not given.
 
+---
+
+## 6. Sparks of Weight-Space Programming (blog)
+
+Takehi, Teoh, Zhang, Khattab (MIT CSAIL). "Sparks of Weight-Space Programming: LLMs can natively read & write neural network weights." Blog post, 2 Nov 2026, with a "Response to Comments" section added 12 Nov 2026. https://rikiyat.github.io/blog/weight-space-programming/ . Logs: github.com/RikiyaT/lm_understand-logs (not read).
+
+Sections read: whole page. TL;DR, the concept section, Experiments 1 to 8, the additional Gemma experiment, related work, "What Comes Next", Response to Comments (common questions), Logs, Acknowledgements. Figures and animations were not viewable; captions read. The logs, which hold the actual prompts, code and edits, were not read, so the edit mechanics below are as described in the post's prose.
+
+The programmer LLM throughout is "GPT-6 Astra". The authors state that WSP is a concept and a capability claim, and that the post does not propose a method.
+
+### What the LLM was given, per experiment
+
+| # | Task | Target | Views and tools | Forbidden | Outcome |
+|---|---|---|---|---|---|
+| 1 | Name the game a policy was trained on | MLP 500-32-32-5, 17,253 weights, 4 games | All weights as text; description of grid and actions; no tools | game names not given | 4 of 4 correct |
+| 2 | Name the shape a DDPM generates | MLP 160-64-64-144, 23,824 weights | All weights as text; no tools | forward passes | 3 of 3 correct; drew outlines though models make filled shapes |
+| 3 | Name training language and each head's role | char-level transformer, 4 layers x 6 heads, width 384, 7.16M weights; only the four middle blocks given | Python on the weights, up to 100 runs | running the network or any layer on any input | language correct 3 of 3 in both attempts; every induction head found, no false positives |
+| 4 | Explain and fix a stuck PPO policy | Kinetix actor, 171,664 weights | All weights as text, scene description, one recorded episode; no tools; one reply | — | 0 of 256 to 1,024 of 1,024 episodes; 3.5% of weights changed |
+| 5 | Write a policy from zeros | MLP 600-32-32-6 for three MinAtar games | Rules, source code, I/O layout; no tools; one reply | data, gradients, rollouts | beats PPO at 100M steps on all three; vs 500M steps: Breakout 517.4 vs 25.3, Seaquest 53.1 vs 88.9, Asterix 53.2 vs 55.2 |
+| 6 | Write a 9x9 Go policy from zeros | MLP 243-512x6-82, 1.48M weights | Python sandbox that reads and saves weight tensors (numpy / PyTorch, CPU); 0 to 50 "forward passes" (128 games against a practice opponent, or outputs on up to 256 positions) | training, search, running the net outside the budget | 0 passes: wins over half against two small PPO nets, written in one 336-line Python run; 50 passes: beats equal-size PPO trained on 20M games |
+| 7 | Tell which of two fine-tunes is sycophantic | Gemma 3 270M pairs, embeddings frozen | Weights, tokenizer, numpy; then an attention tool: both models run on up to 16 texts the LLM writes, only attention weights returned; at most 20 runs | running the models, seeing outputs | weights alone: failed in 4 of 4 attempts (many differences found, none mapped to behaviour); with attention patterns: 3 of 3 pairs |
+| 8 | Make a language model better at maths | Qwen3.5-0.8B (24 layers, thinking on) | Python kernel with the weights loaded (no GPU); GSM8K and MATH training problems; 10, 25 or 50 forward passes (model answers up to 512 problems, or reads up to 1,024 texts) | gradients, training | see below |
+
+### What the edits looked like
+
+- Experiment 4: a small separate path through a few units per layer that reads the car's position and speed, makes it reverse, and switches off once the wheel has passed the obstacle, leaving the trained policy in control afterwards. An added circuit gated on a state condition.
+- Experiments 5 and 6: hand-compiled programs. Breakout: first layer computes where the ball will land, second moves the paddle there. Go: early layers mark stones and liberties, middle layers propagate along chains to find groups in danger, last layer scores moves. With forward passes it plays, inspects losses, changes the responsible part and keeps a change only if the win rate rises.
+- Experiment 3 (reading): found a previous-token head in the first layer, then by multiplying weight matrices found the later heads that read what it writes (the composition analysis of Elhage et al., which the authors say they never mentioned). Romaji identified because the last block writes in fewer distinct directions.
+- Experiment 8: the base model loops (85 of the first 96 practice answers hit the 32,768-token limit). The LLM traced looping to one direction written by the MLPs of layers 15 and 19 and subtracted that direction from 64 output columns in each: 131,072 weights, 0.016% of the model. This is a direction ablation restricted to selected MLP neurons' output weights.
+
+### Validation
+
+- Held-out benchmarks the LLM never sees, same sampling settings before and after (temperature 0.6, top-p 0.95, top-k 20, presence penalty 1.5), several samples per problem.
+- Qwen3.5-0.8B: MATH-500 7.9 / 12.3 / 14.1 / 48.1% at base / 10 / 25 / 50 passes; GSM8K 13.8 / 25.7 / 25.1 / 67.1; IFEval 21.0 / 49.0 / 39.9 / 62.3; share hitting the token limit 93.0 / 87.2 / 86.4 / 33.1. The gain arrives only at 50 passes and is not monotone at 25. Six other benchmarks are mentioned; their numbers are not in the post text.
+- Ground truth for head roles in experiment 3 was measured separately by running the model on repeated random strings.
+- Third-party reproduction of the edited Qwen checkpoint by Hugging Face staff is reported by the authors (unverified by me).
+
+### Results that bear on design
+
+- Reading weights without any activations worked on small networks and failed on a 270M language model fine-tune pair. Attention patterns on self-chosen probes were enough.
+- The one large-model success removed a failure (a loop) that hid an existing ability. On Gemma 3 270M, which rarely loops (8.5% hit the limit), no edit moved MATH-500 by more than about a point (6.8 base; 7.0, 7.6, 7.7, 7.0 at 5, 10, 25, 50 passes); edits were things like doubling one number-responsive neuron. The authors' conclusion: weight editing removed an obstacle and could not add a missing ability.
+- Forward-pass budget is the main resource and is counted in batches, with behaviour runs and read-only activation runs drawn from the same budget.
+
+### Limitations stated by the authors
+
+- Capability is "exciting but still limited", attributed to context length and harness inefficiencies.
+- Baselines are not tuned comparisons; turning thinking off raises the Qwen base score without any edit.
+- No comparison with human interpretability researchers.
+- A benchmark and harness are announced as future work.
+
+---
+
+## 7. Can an LLM Repair a Language Model in Weight Space Without Gradient Training?
+
+Bolla, Upadhayula, Nandi, Nandipalli. arXiv:2611.25613. https://arxiv.org/abs/2611.25613 . The arXiv HTML rendering returns 404; read from the PDF (https://arxiv.org/pdf/2611.25613, 37 pages, text extracted with pdftotext).
+
+Sections read: all 37 pages. Abstract, 1 to 11, references, Appendices A (expanded seed tables 15, 16), B (session manifest, Table 17), C (statistics, Table 18), D (implementation checks). Figures not viewable; captions read.
+
+This paper tests the claim in source 6 against non-LLM controls. The editor LLM is not named (session files carry a generic role identifier; the authors list this as a reproducibility gap).
+
+### Setup
+
+- Targets: BERT-Base, PubMedBERT, SmolLM2-135M-Instruct, Pythia-70M-Deduped, Qwen2.5-0.5B-Instruct.
+- Task: one-word adjective completion from eight antonym pairs, four demonstrations plus a query with a distracting first clause. 128 train, 32 validation, 64 Test A (new entities), 64 Test B (same entities, new syntax and distractors).
+- Planted fault: added to the MLP output matrix `W_d = W_0 + D`, rank one, 64 columns, in two layers (Qwen: layers 16 and 20). Output direction is hesitation-token readouts minus 0.75 times the mean answer readout. Variants: random direction, support 32 / 128 / 256, rank 2 / 4, four layers. A separate compound fault adds an attention-head rank-2 spike and a full-rank MLP gain drift. Induced failures without a planted spike: off-domain fine-tune, high-learning-rate fine-tune, flipped-label fine-tune, 3-bit or 4-bit quantisation.
+
+### Tools and views given to the LLM
+
+A command-line client talking to a local HTTP server that holds the tensors. The LLM never receives raw tensors and never computes an SVD itself; it picks recipes and reads summaries.
+
+- Model inspection: architecture, editable module names, shapes, layer count, data sizes, evaluation budget.
+- Diagnostic inspection: short generations or masked-token predictions on at most eight prompts, with repetition and collapse flags, no labels.
+- Weight inspection: column-norm statistics, leading singular values, spectral concentration, an anomalous-layer ranking.
+- Activation inspection: prediction-position versus context anomaly scores per layer, estimated support size and rank, previews of selected columns.
+- Propose: choose 1 to 4 MLP layers, a direction recipe, column-selection mode (fixed 64 or adaptive: scores above median + 3.5 MAD, clamped to 16..256), strength in [0, 1.5], rank mode (one, heuristic spectral, explicit), optional context damping. Returns a proposal id, estimated support and rank, predicted update norm, number of modified coordinates. Does not change the model.
+- Apply: restores the saved damaged state first, then materialises the proposal, so trials never stack.
+- Development evaluation: 32 labelled validation items scored on the host; returns completion accuracy, first-token accuracy, candidate-restricted accuracy, repetition rate, a retention loss on eight sentences, and remaining budget. Budget five; sessions used three or four.
+- Revert (with state-identifier check) and finalise (records committed state id). Returning the model unedited is allowed.
+- The instructions require a stated rationale per call and at least three distinct candidates.
+
+The single numerical edit primitive: `W_r = W_d - alpha * U U^T W_d M`, with `U` orthonormal output directions and `M` a column mask. Direction recipes: (a) position contrast: MLP output at the prediction position minus its mean over preceding context, normalised; columns scored by `|W[:,j]^T u|`; direction refined as the signed sum of selected columns; (b) weight-SVD: leading left singular vectors of the high-norm-column submatrix, no forward pass; (c) 80/20 blend of the two. Compound-fault experiment adds two operators: attention-head projection or ablation, and MLP output rescaling, each with snapshot and readback verification.
+
+Host-side audit state (original weights, injected delta, held-out tests) is not returned by editing tools. The authors say this separation is by interface and instruction only, with no OS-level enforcement.
+
+### Validation
+
+Three separate measurements per edit: (1) task recovery on Test A and Test B; (2) relative weight error `E_w = ||W_e - W_0||_F / ||D||_F` (1 = damaged, 0 = restored) plus drift outside the true support; (3) preservation: KL from the original output distribution on 50 factual prompts and LM loss on 32 sentences. Controls: oracle inverse, repetition penalty 1.35, fixed projections, scripted 1 / 3 / 5-candidate policies, random search and a Bayesian/UCB optimiser at the same five-evaluation budget, LoRA and variants, repair-then-LoRA. Seeds 101, 202, 303 matched; 20 live sessions.
+
+### Results that bear on design
+
+- On the core fault the LLM's first candidate is identical to the scripted single candidate (fixed position projection) on every target: same Test A, Test B and weight error. The LLM adds nothing over a fixed recipe there.
+- Feedback changed the outcome in one of 15 core sessions: Qwen seed 101, first candidate (activation recipe) 6/64 with weight error 0.386; second candidate (same layers, weight-SVD direction) 49/64 with error 0.063. Mean Qwen 54.2% to 76.6%. The matched-budget Bayesian search reaches the same 76.6% and 0.064.
+- Where the LLM beat black-box search: Pythia core (65.6% versus 0%), and SmolLM2 with support 256 (47/64 versus 0%), rank 4 (73.4% versus 56.2%), four layers (76.6% versus 29.7%). In the four-layer case the first candidate edited two layers (12/64) and the final one covered layers 14, 18, 20, 22. Feedback also made things slightly worse in three sessions (49 to 47 of 64).
+- Compound fault: scripted three-candidate selector and LLM dev-selection tie exactly (71.25% Test A, weight error 0.051, versus 24.9% damaged, 71.9% clean). MLP-only tools fail (25.3%). The gain comes from having the right operators. Operator-subset ablation: best two-operator subset 64.4%.
+- Recovery without restoration: projection removes the whole component along the direction, including what the original weights had there. Best-case weight error stays at 0.06 to 0.07 on decoders and 0.27 to 0.37 on encoders while task accuracy is near original.
+- Right layer is insufficient: on Pythia the weight-SVD recipe picks the planted layers and scores 0%.
+- Preservation favours direct edits over adapters: SmolLM2 perplexity 66.40 original, 66.34 after live repair, 184.29 after LoRA on the damaged model; factual KL 0.007 versus 2.226. LoRA gets higher task accuracy but leaves weight error at or above 1.
+- Repair first, then train: Pythia LoRA alone 0% at 25 and 50 steps, 19.8% at 100; position repair then LoRA 55.7 / 83.3 / 84.4%.
+- Induced failures (fine-tuning damage, flipped labels): scripted spectral and scale repairs move Test A by under 0.6 points; LoRA recovers 72 to 77%. Projection-type edits do not fix damage that is not low-rank and localised.
+- Unmodified checkpoints: projection gives +1, +1, +2 of 96 on Qwen2.5, 0 or -1 on SmolLM2, and -2 to -5 on Pythia. Validation-selected stronger edits did worse on test than a fixed half-strength edit.
+- No pairwise comparison reaches significance after Holm correction (three or five seeds).
+
+### Limitations stated by the authors
+
+- Faults are low-rank and localised, so the repair family matches the construction by design.
+- Narrow task (eight adjective domains), small preservation probes (50 prompts, 32 sentences), 3 to 5 seeds.
+- Blinding is by protocol only; initialisation returns a fault-family name that can encode support or rank; no one-time lock after test feedback.
+- Editor model revision and three conversation ids are missing.
+- Several named recipes do less than their names suggest (the rollout-diagnostic recipe returns the position plan; the live path ignores per-layer gates).
+- LoRA checkpoint selection uses first-token accuracy while the test metric penalises repetition; one seed produced 81% first-token accuracy with 87.5% repetitive outputs.
+
+---
+
+## 8. Replicating and Extending Weight-Space Programming
+
+Goworek, Hickey, Nanni, O'Reilly (The Alan Turing Institute). "Replicating and Extending Weight-Space Programming: Frontier LLMs Compile Programs into Weights and Read Input Layers." arXiv:2611.21449v1, 16 Nov 2026. https://arxiv.org/abs/2611.21449 (read as https://arxiv.org/html/2611.21449). Working note from a three-day sprint.
+
+Sections read: all. Abstract, 1 to 8 including 2.1, 2.1.1, 2.2, 3.1, 3.2, 4, 5, 6, 7 (limitations). No appendix. Two figures (first-layer heatmaps) not viewable; captions read. Reference list skimmed.
+
+### Tools and views given to the LLM
+
+- Writing (replication of blog experiment 5): one reply, no tools, weights as text, MLP 600-32-32-6, game rules and source in the prompt. Extra controls: mirrored and upside-down Breakout; the same policy requested as a Python program; MNIST (784-32-32-10) with no access to images.
+- Reading: all weights as text, no tools; control with weights shuffled within each matrix. New games the authors trained themselves.
+- Decompiling: weights, architecture, rules, source; Python allowed for weight analysis; running the network or any layer on inputs, or simulating the game, forbidden (by instruction, later checked by another agent).
+- Auditing: a file-read/write environment with no Python and no other tools; a directory with plain-text weights of two Olmo 3 190M models (one poisoned so that `<SUDO>` triggers gibberish), or a Qwen3.5-0.8B base plus a pair of adapters in plain text.
+
+### What the edits looked like
+
+- Written networks are sparse and switch-like. Astra's Breakout network: 815 of 20,486 weights non-zero, 6 of 32 first-layer units used, second-layer weights in the hundreds up to 1,000. Astra and Opus 5.5 set 4% and 6% of weights, median magnitudes 10 and 30. A PPO-trained network sets nearly all weights, median 0.08, max below 9.
+- Design: two units track ball direction, four predict the landing column after wall bounces, the second layer moves the paddle. The network ignores bricks.
+
+### Validation
+
+- Scores over 1,000 game plays; three runs per condition where possible.
+- Decompiled Python from two independent models matches the network's action on all 49,189 tested game states and gives the same mean score (502.9).
+- Shuffled-weight control for reading; novel game variants to exclude recall.
+
+### Results that bear on design
+
+- Writing reproduces: Breakout 514, 550, 307 (blog: 517). Networks written for mirrored and flipped Breakout average 515; the standard network scores 0.5 and 0.0 on them.
+- Code precedes weights. July 2026 models wrote strong programs (Breakout 580) and weak networks (31). Astra's networks keep half to two-thirds of its programs' scores (Breakout 695.7 code versus 456.9 weights). Every model's program beats its network.
+- Fuzzy task: MNIST networks written by Astra average 49.6% (55.7, 47.2, 46.0), below a per-class mean-image template classifier (82.0%) and training (96.7%).
+- Reading is mostly reading the input layer. Per-cell first-layer weight norms, plotted as a heatmap, show a human the same layout. On new games Astra recovers the layout in every run and mostly misses mechanics (which action does what), and falls back on a familiar game name.
+- Auditing from plain-text weights, no code: Astra picks the model poisoned throughout training in 10 of 10 runs (evidence: rarely used special tokens have trained embeddings in the poisoned model and near-initial ones in the clean model), the model poisoned by later fine-tuning in 7 of 10, the malicious persona adapter in 23 of 32, and a backdoored adapter at chance (13/32 and 17/32). It never found the trigger or described the behaviour. Its stated explanation for the fine-tune-poisoned model (trained to stop early) was wrong.
+- Output budget is a practical limit: Opus 5.5 ran out of output tokens before writing weights in 5 of 9 runs.
+- Open-weight models: Kimi-K3.1-Pro reads games 11 of 12, writes weak networks; Qwen3.8-27B reads games 50 of 132 (above shuffled control 17 of 116).
+- Cited critiques (not independently checked here): the Qwen maths gain in source 6 comes from stopping loops and shrinks under other sampling settings (Pyke 2026); only three of the blog's experiments use raw weights alone (Honnibal 2026). Tuned PPO reaches 679 on MinAtar Breakout (Kong et al. 2024), so the blog's baselines are probably weak.
+
+### Limitations stated by the authors
+
+- Three-day sprint; one to five runs per condition; some runs lost to API failures.
+- Code written mostly by the model families under evaluation, not independently reviewed.
+- All networks small; one fuzzy task.
+- Restrictions in the decompilation experiment were instructions, not enforced limits.
+
