@@ -81,7 +81,8 @@
 - Grid: application frame. A 44px bezel bar across the top of every page. The IDE is a three-panel grid (side | main / bottom) with draggable seams; sizes persist in localStorage.
 - Spacing rhythm: 4-8px inside a control group, 16px between groups, 24-32px between page sections; seams instead of boxes.
 - Signature layout move: the frame bar is the instrument's display strip. It holds the GPU readout, credit readout, stop key, settings and profile on every page after login, so account state never moves.
-- Auth pages: the same frame bar (without account controls) and a single narrow column of fields set on the left grid line of the page, under the bar's wordmark. No centred card.
+- Auth pages: the same frame bar (without account controls); the form sits in a 27rem surface column on the left, closed by a seam, the same shape as the IDE side panel. No centred card.
+- Plain main panel: editor on the left, try-it in a panel-grey column on the right; under 860px of panel width the try-it moves below the editor (container query).
 - Density: dense. Scanning: F; the stack sits top-left.
 - Responsive: desktop-first (1024px is the narrowest IDE target); under 900px the side panel stacks above the main panel.
 
@@ -153,9 +154,12 @@
 
 ## Slop audit
 
-- Date: 2026-12-07 | Result: see changelog for fixes found in the screenshot pass.
+- Date: 2026-12-07 | Result: fixed 6 tells and defects found in the screenshot pass (1440x900 and 1024x700).
+- Fixed: a selected-row notch and a coloured left edge on tune rows (both read as side-tab borders; replaced by fill and square markers); a mark that looked like a menu icon (now a readout window with a step trace); a bare login page (now a side column); chart labels at 8px (now drawn 1:1 at 11px); form controls stretched to 800px (capped at 320px).
+- Defects fixed: a class collision that collapsed the layer scale; "null" text in the tune header; benchmark form overlapping the table at 1024px; profile actions stretched full width.
 - Checked: accent outside 250-320; no gradients; no cream; primary face is not on the ban list; no all-caps labels, no eyebrows, no numbered markers; no dot separators or status dots; no cards, no side-tab borders, no diffuse shadows; tabular numerals in every number column; focus visible; one signature (readouts).
 
 ## Changelog
 
 - 2026-12-07: first version. Bench direction, tokens, components, IDE frame.
+- 2026-12-07: screenshot pass; auth side column, plain panel two columns, chart sizes, markers instead of edge bars.
