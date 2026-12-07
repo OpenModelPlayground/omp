@@ -4,6 +4,9 @@
 import { h, field, nextId, toggle, seg, parsePrompts, icon } from './ui.js';
 import { loopBounds } from './models.js';
 
+// Drawn instruments (probe tiles, pictograms, fader, layer strip, blocks, grids, crossfader).
+export * from './instruments.js';
+
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const round = (x, step) => {
   const d = String(step).split('.')[1]?.length || 0;

@@ -17,7 +17,8 @@
 }
 .pb-head {
   display: flex; align-items: center; gap: var(--s-2);
-  min-height: 36px; padding: 0 0 var(--s-2) var(--pb-gutter, 84px);
+  flex-wrap: wrap; row-gap: 6px;
+  min-height: 36px; padding: 0 0 var(--s-2) 0;
 }
 .pb-head .key.sm { min-height: 26px; padding: 0 10px; }
 .pb-head .key.sm svg.i { width: 14px; height: 14px; }
@@ -31,10 +32,12 @@
 .pb-watch select { min-height: 26px; padding-top: 2px; padding-bottom: 2px; }
 
 .pb-plot { position: relative; min-height: 0; min-width: 0; }
-.pb-svg { position: absolute; inset: 0; display: block; touch-action: none; cursor: pointer; user-select: none; }
+.pb-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; user-select: none; }
 .pb-svg:focus-visible { box-shadow: none; }
 .pb-svg:focus-visible .pb-screen { stroke: var(--accent); stroke-width: 2; }
-.pb-run { position: absolute; left: calc(50% + 42px); top: 50%; transform: translate(-50%, -50%); }
+.pb-empty { position: absolute; inset: 0 0 0 var(--pb-gutter, 84px); display: grid; place-items: center; pointer-events: none; }
+.pb-empty[hidden] { display: none; }
+.pb-empty .key { pointer-events: auto; }
 
 /* screen: the instrument's display window */
 .pb-screen { fill: var(--bezel); }
@@ -44,7 +47,8 @@
 
 .pb-occ { fill: var(--bezel); }
 .pb-occ.in { fill: var(--bezel-2); }
-.pb-pos { fill: color-mix(in oklch, var(--lit) 82%, var(--bezel)); stroke: var(--lit); stroke-width: 1.25; stroke-linejoin: round; }
+.pb-pos { fill: var(--lit); fill-opacity: 0.88; stroke: var(--lit); stroke-width: 1.25; stroke-linejoin: round; }
+.pb-negfill { fill: var(--bezel-fg); fill-opacity: 0.16; }
 .pb-neg { fill: none; stroke: var(--bezel-fg); stroke-width: 1.5; stroke-linejoin: round; }
 .pb-ghost { fill: none; stroke: var(--lit-dim); stroke-width: 1.25; stroke-dasharray: 4 3; }
 .pb-base { stroke: #3d444a; stroke-width: 1; }

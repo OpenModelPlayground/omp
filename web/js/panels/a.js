@@ -151,6 +151,7 @@ export function mount(el, ctx) {
     // Layer range highlighted on the slabs for the selected edit.
     let selRange = null;
     if (sel.edit && ['direction', 'expert', 'merge'].includes(sel.kind)) selRange = rangeOf(it);
+    else if (isStruct) selRange = [struct.start, struct.end - 1];
     let probe = null, probeSel = null;
     if (sel.kind === 'probe') probe = it;
     else if (sel.kind === 'direction') probe = probeById(it.probe);
@@ -197,7 +198,7 @@ export function mount(el, ctx) {
     const want = new Map();
     for (let l = 0; l < L; l += m.block) want.set(l, '');
     want.set(L - 1, '');
-    if (selRange) { want.set(selRange[0], 'acc'); want.set(selRange[1], 'acc'); }
+    if (selRange && !isStruct) { want.set(selRange[0], 'acc'); want.set(selRange[1], 'acc'); }
     if (probeSel != null) want.set(probeSel, 'acc');
     if (hover != null) want.set(hover, want.get(hover) || 'hov');
     if (selRange || probeSel != null || hover != null) {
@@ -356,10 +357,11 @@ export function mount(el, ctx) {
         grp.append(S('rect', { class: 'lmk', x, y: g.yOf(l), width: Math.max(1.5, v), height: g.slabH, rx: 1 }));
       }
       if (isSel) grp.append(S('line', { class: 'axis', x1: x, x2: x, y1: g.yOf(a) - 2, y2: g.yOf(b) + g.slabH + 2 }));
+    } else if (isSel) {
+      // Expert and merge ranges: a dimension line, like a drawing's measured span.
+      grp.append(S('rect', { class: 'lmk beam', x: x + w / 2 - 1.5, y: g.yOf(a), width: 3, height: g.yOf(b) + g.slabH - g.yOf(a) }));
     } else if (e.type === 'expert') {
       grp.append(S('rect', { class: 'lmk', x, y: g.yOf(a), width: w, height: g.yOf(b) + g.slabH - g.yOf(a), rx: 2 }));
-      const k = Math.min(4, e.experts?.length || 0);
-      for (let i = 0; i < k; i++) grp.append(S('rect', { class: 'lmk-x', x: x + 3, y: g.yOf(a) + 2 + i * 3.5, width: w - 6, height: 1.5 }));
     } else if (e.type === 'merge') {
       grp.append(S('rect', { class: 'lmk', x, y: g.yOf(a), width: w, height: g.yOf(b) + g.slabH - g.yOf(a), rx: 2, fill: isSel ? 'url(#pa-hatch-sel)' : 'url(#pa-hatch)' }));
     }

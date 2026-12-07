@@ -96,14 +96,13 @@ input.pc-input:focus-visible { box-shadow: none; border: 0; }
 .pc-sub .err { flex: none; }
 .pc-chips {
   flex: 1; min-width: 0;
-  display: flex; flex-wrap: wrap; gap: 6px var(--s-3);
-  overflow-x: auto; scrollbar-width: none;
+  display: grid; gap: 6px;
   padding: 2px 2px 3px 38px;
 }
 .pc.no-strip .pc-chips { padding-left: 2px; }
 .pc-chips:empty { display: none; }
-.pc-chipset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.pc-chipset + .pc-chipset { padding-left: var(--s-3); border-left: 1px solid var(--line); }
+.pc-chipset { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+.pc-chipset.neg .pc-chip { color: var(--muted); }
 .pc-chip {
   flex: none; max-width: 32ch;
   min-height: 26px; padding: 0 10px;
@@ -220,7 +219,9 @@ input.pc-input:focus-visible { box-shadow: none; border: 0; }
   .pc-edit { padding-left: 0; border-left: 0; box-shadow: none; border-top: 1px solid var(--line); }
   .pc-edit.busy .pc-head::after { left: 0; }
   .pc-text { max-width: none; }
-  .pc-chips, .pc-chipset { flex-wrap: nowrap; }
+  .pc-chips { display: flex; gap: var(--s-3); overflow-x: auto; scrollbar-width: none; }
+  .pc-chipset { flex: none; overflow: visible; }
+  .pc-chipset + .pc-chipset { padding-left: var(--s-3); border-left: 1px solid var(--line); }
   .pc-chip { max-width: 24ch; }
   .pc-head { min-height: 36px; }
 }

@@ -192,6 +192,16 @@ test('c compare flow', async (size) => {
   await page.waitForSelector('.pc-edit.stale');
   await page.waitForFunction(() => !document.querySelector('.pc-edit.stale') && !document.querySelector('.pc-col.busy'), null, { timeout: 12000 });
   check('toggle re-runs', chatJobs(st).length === n + 1);
+
+  // a weak edit: most of the reply is shared, only the changed words stand out
+  await page.click('.pc-strip .ed-head .switch');
+  await page.fill('.pc-strip [data-k="strength"]', '0.5');
+  await page.press('.pc-strip [data-k="strength"]', 'Tab');
+  await page.waitForSelector('.pc-edit.stale');
+  await page.waitForFunction(() => !document.querySelector('.pc-edit.stale') && !document.querySelector('.pc-col.busy'), null, { timeout: 12000 });
+  const shared = await page.$eval('.pc-edit .pc-text', (el) => el.textContent.length - [...el.querySelectorAll('ins')].reduce((n, x) => n + x.textContent.length, 0));
+  check('shared words left unmarked', shared > 60);
+  await shot(page, 'c-similar');
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });

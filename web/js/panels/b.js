@@ -7,7 +7,7 @@ const Q = 96; // quantiles per hump
 const GRID = 140; // density samples across a row
 const SIGMA = 2.4; // smoothing, in grid samples
 const GUTTER = 80; // layer scale left of the screen
-const LIFT = 2.6; // hump height in row pitches
+const LIFT = 1.9; // hump height in row pitches
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -137,8 +137,9 @@ export function mount(el, ctx) {
 
   const svg = s('svg', { class: 'pb-svg', role: 'slider', tabindex: '0', 'aria-label': 'Layer', 'aria-orientation': 'vertical' });
   const plot = h('div.pb-plot', svg);
-  const runEmpty = h('button.key.primary.pb-run', { type: 'button', 'data-k': 'b-run', hidden: true }, icon('run'), 'Run');
-  plot.append(runEmpty);
+  const runEmpty = h('button.key.primary', { type: 'button', 'data-k': 'b-run' }, icon('run'), 'Run');
+  const emptyEl = h('div.pb-empty', { hidden: true }, runEmpty);
+  plot.append(emptyEl);
   const figure = h('div.pb-figure', head, plot);
 
   const ctlEl = h('div.pb-ctl');
@@ -177,9 +178,7 @@ export function mount(el, ctx) {
     W = Math.max(200, Math.round(r.width));
     H = Math.max(160, Math.round(r.height));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.setAttribute('width', W);
-    svg.setAttribute('height', H);
-    const pad = 10, head = 22;
+    const pad = 12, head = 24;
     pitch = (H - head - pad) / (n - 1 + LIFT);
     lift = pitch * LIFT;
     top0 = head + lift;
@@ -208,16 +207,17 @@ export function mount(el, ctx) {
       const pos = s('path', { class: 'pb-pos' });
       const ghost = s('path', { class: 'pb-ghost' });
       const neg = s('path', { class: 'pb-neg' });
+      const negFill = s('path', { class: 'pb-negfill' });
       const base = s('line', { class: 'pb-base', x1: DX + 6, x2: W - 6, y1: baseY(i), y2: baseY(i) });
       const bar = s('rect', { class: 'pb-sepbar', x: xs()[0], y: baseY(i) - 3, height: 3, width: 0 });
-      g.append(occ, pos, ghost, neg, base, bar);
+      g.append(occ, negFill, pos, ghost, neg, base, bar);
       screenG.append(g);
-      const cell = s('rect', { class: 'pb-cell', y: baseY(i) - pitch + 1, height: Math.max(2, pitch - 1.5) });
-      const num = s('text', { class: 'pb-num', x: GUTTER - 30, y: baseY(i) - pitch / 2 + 4, 'text-anchor': 'end' });
+      const cell = s('rect', { class: 'pb-cell', y: baseY(i) - pitch / 2 + 0.75, height: Math.max(2, pitch - 1.5) });
+      const num = s('text', { class: 'pb-num', x: GUTTER - 30, y: baseY(i) + 4, 'text-anchor': 'end' });
       num.textContent = String(i);
-      const selRect = s('rect', { class: 'pb-numsel', x: GUTTER - 50, y: baseY(i) - pitch + 0.5, width: 24, height: Math.max(2, pitch - 1) });
+      const selRect = s('rect', { class: 'pb-numsel', x: GUTTER - 52, y: baseY(i) - Math.min(9, pitch / 2), width: 26, height: Math.min(18, pitch) });
       gutterG.append(selRect, num, cell);
-      rows.push({ g, occ, pos, ghost, neg, base, bar, cell, num, selRect });
+      rows.push({ g, occ, negFill, pos, ghost, neg, base, bar, cell, num, selRect });
     }
     // legend, top right of the screen: label widths measured after insertion
     legendParts = [['pos', 'Positive'], ['neg', 'Negative'], ['ghost', 'Original']].map(([cls, label]) => {
@@ -271,7 +271,7 @@ export function mount(el, ctx) {
       const tt = clamp((t * (1 + n * 0.012)) - i * 0.012, 0, 1);
       const cur = mix(from[i], to[i], ease(tt));
       if (!dom || !cur) {
-        for (const p of [r.occ, r.pos, r.ghost, r.neg]) p.setAttribute('d', '');
+        for (const p of [r.occ, r.negFill, r.pos, r.ghost, r.neg]) p.setAttribute('d', '');
         const sp = probe?.separation?.[i];
         const [x0, x1] = xs();
         r.bar.setAttribute('width', !orig.some(Boolean) && typeof sp === 'number' ? Math.max(1, sp * (x1 - x0)) : 0);
@@ -295,6 +295,7 @@ export function mount(el, ctx) {
       r.occ.setAttribute('d', rowPath(top, y, sc, true));
       r.pos.setAttribute('d', cur.pos ? rowPath(dp, y, sc, true) : '');
       r.neg.setAttribute('d', cur.neg ? rowPath(dn, y, sc, false) : '');
+      r.negFill.setAttribute('d', cur.neg ? rowPath(dn, y, sc, true) : '');
       r.ghost.setAttribute('d', dg ? rowPath(dg, y, sc, false) : '');
     }
   }
@@ -308,8 +309,8 @@ export function mount(el, ctx) {
     const full = 18;
     rangeBand.replaceChildren();
     if (range && mode !== 'probe') {
-      const y0 = baseY(range[0]) - pitch, y1 = baseY(range[1]);
-      rangeBand.append(s('rect', { class: e && !e.on ? 'off' : '', x: DX, y: y0 + 0.5, width: W - DX, height: y1 - y0 }));
+      const y0 = baseY(range[0]) - pitch / 2, y1 = baseY(range[1]) + pitch / 2;
+      rangeBand.append(s('rect', { class: e && !e.on ? 'off' : '', x: DX, y: y0, width: W - DX, height: y1 - y0 }));
     }
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -335,7 +336,7 @@ export function mount(el, ctx) {
     let lp = ctx.model.loop;
     if (e?.type === 'structure' && e.on) lp = { start: e.loop_range?.[0] ?? lp.start, end: e.loop_range?.[1] ?? lp.end, passes: e.loop_passes ?? lp.passes };
     if (lp && lp.passes > 1 && lp.end > lp.start) {
-      const y0 = baseY(lp.start) - pitch + 2, y1 = baseY(Math.min(n - 1, lp.end - 1)) - 2, x = 26;
+      const y0 = baseY(lp.start) - pitch / 2 + 2, y1 = baseY(Math.min(n - 1, lp.end - 1)) + pitch / 2 - 2, x = 26;
       loopG.append(s('path', { d: `M${x + 6} ${y1}H${x}V${y0}H${x + 6}M${x + 2} ${y0 - 3}L${x + 6} ${y0}L${x + 2} ${y0 + 3}` }));
       const tx = s('text', { x: x - 5, y: (y0 + y1) / 2 + 4, 'text-anchor': 'end' });
       tx.textContent = `×${lp.passes}`;
@@ -374,7 +375,7 @@ export function mount(el, ctx) {
     paintHumps();
     paintReadout();
     const nothing = !orig.some(Boolean) && !measured && !(probe?.separation?.length);
-    runEmpty.hidden = !(mode === 'probe' && nothing && item && !item.gallery);
+    emptyEl.hidden = !(mode === 'probe' && nothing && item && !item.gallery);
   }
 
   /* ----- animation ----- */
@@ -470,10 +471,10 @@ export function mount(el, ctx) {
 
   /* ----- interaction ----- */
 
-  // Row i owns the band from one pitch above its baseline down to the baseline.
+  // Row i owns the band half a pitch either side of its baseline.
   function rowFromEvent(ev) {
     const r = svg.getBoundingClientRect();
-    return clamp(Math.ceil((ev.clientY - r.top - top0) / pitch), 0, n - 1);
+    return clamp(Math.round((ev.clientY - r.top - top0) / pitch), 0, n - 1);
   }
 
   function select(i) {

@@ -1,9 +1,12 @@
 // Editors for edits and probes, the tune action and the try-it area.
 // Built from the primitives in controls.js; every variant can reuse them.
-import { h, icon, toggle, seg, key, busy, fmt, clear } from './ui.js';
+import { h, icon, toggle, seg, key, busy, fmt, clear, menu, confirmIcon } from './ui.js';
 import { MODELS } from './models.js';
 import { parseRef, refOf } from './store.js';
 import * as C from './controls.js';
+import * as I from './instruments.js';
+import { TIERS } from './store.js';
+import { keyOf, benchGroup, benchHead, runKey } from './project/results.js';
 
 const TITLES = { direction: 'Direction', expert: 'Experts', structure: 'Structure', merge: 'Merge' };
 const MODE = { remove: 'Remove', strengthen: 'Strengthen', link: 'Link', boost: 'Boost', mute: 'Mute' };
@@ -60,22 +63,23 @@ export function directionEditor(ctx, e) {
   const n = ctx.model.layers;
   const up = (patch) => ctx.store.updateEdit(e.id, patch);
   const cur = () => ctx.store.get().edits.find((x) => x.id === e.id) || e;
-  const body = h('div.ed-body',
-    C.probePicker({ state: st, value: e.probe, onChange: (v) => up({ probe: v }), key: 'probe' }),
-    C.segField({
-      label: 'Mode', value: e.mode, options: [['remove', 'Remove'], ['strengthen', 'Strengthen'], ['link', 'Link']],
-      onChange: (v) => up(v === 'link' ? { mode: v, to: cur().to || st.probes.find((p) => p.id !== cur().probe)?.id || st.gallery[0]?.id } : { mode: v, to: undefined }),
-    }),
-    e.mode === 'link' ? C.probePicker({ label: 'To', state: st, value: e.to, onChange: (v) => up({ to: v }), key: 'to' }) : null,
-    C.rangeNum({ label: 'Strength', value: e.strength ?? 1, min: 0, max: 2, step: 0.05, onChange: (v) => up({ strength: v }), key: 'strength' }),
-    h('hr.seam'),
-    C.layerRange({
-      label: 'Layers', value: e.layers, n, peak: e.peak, key: 'layers',
+  const body = h('div.ed-body.inst-body',
+    I.probeTiles({ state: st, value: e.probe, onChange: (v) => up({ probe: v }), key: 'probe' }),
+    h('div.inst-pair',
+      I.pictoPicker({
+        label: 'Mode', key: 'mode', value: e.mode,
+        options: [['remove', 'Remove'], ['strengthen', 'Strengthen'], ['link', 'Link']],
+        onChange: (v) => up(v === 'link' ? { mode: v, to: cur().to || st.probes.find((p) => p.id !== cur().probe)?.id || st.gallery.find((p) => p.id !== cur().probe)?.id } : { mode: v, to: undefined }),
+      }),
+      I.fader({ label: 'Strength', value: e.strength ?? 1, min: 0, max: 2, step: 0.05, ticks: [0, 0.5, 1, 1.5, 2], digits: 2, onChange: (v) => up({ strength: v }), key: 'strength' })),
+    e.mode === 'link' ? I.probeTiles({ label: 'To', state: st, value: e.to, exclude: e.probe, onChange: (v) => up({ to: v }), key: 'to' }) : null,
+    I.layerStrip({
+      label: 'Layers', n, value: e.layers, peak: e.peak, source: e.source_layer,
       onChange: (v) => { const pk = cur().peak; up({ layers: v, ...(pk != null ? { peak: Math.max(v[0], Math.min(v[1], pk)) } : {}) }); },
+      onPeak: (v) => up({ peak: v }),
+      onSource: (v) => up({ source_layer: v }),
     }),
-    C.layerOptional({ label: 'Peak', value: e.peak, n, def: Math.round(((e.layers?.[0] ?? 0) + (e.layers?.[1] ?? n - 1)) / 2), onChange: (v) => up({ peak: v }), key: 'peak' }),
-    C.layerOptional({ label: 'Source layer', value: e.source_layer, n, def: e.peak ?? e.layers?.[0] ?? 0, onChange: (v) => up({ source_layer: v }), key: 'source' }),
-    C.checks({ label: 'Targets', options: [['attn', 'Attention'], ['mlp', 'MLP']], value: e.targets || ['attn'], onChange: (v) => up({ targets: v }) }),
+    I.targetBlocks({ value: e.targets || ['attn'], onChange: (v) => up({ targets: v }) }),
     h('hr.seam'),
     tuneControl(ctx, e),
   );
@@ -85,12 +89,17 @@ export function directionEditor(ctx, e) {
 export function expertEditor(ctx, e) {
   const n = ctx.model.layers;
   const up = (patch) => ctx.store.updateEdit(e.id, patch);
-  const amount = C.rangeNum({ label: 'Amount', value: e.amount ?? 1, min: 0, max: 10, step: 0.1, disabled: e.mode === 'remove', onChange: (v) => up({ amount: v }), key: 'amount' });
-  const body = h('div.ed-body',
+  const amount = I.fader({ label: 'Amount', value: e.amount ?? 1, min: 0, max: 10, step: 0.1, ticks: [0, 2.5, 5, 7.5, 10], digits: 1, disabled: e.mode === 'remove', onChange: (v) => up({ amount: v }), key: 'amount' });
+  const grid = I.expertGrid({ n: ctx.model.experts, value: e.experts, onChange: (v) => { list.querySelector('input').value = C.compactList(v); up({ experts: v }); } });
+  const list = C.numberList({ label: 'List', value: e.experts, max: ctx.model.experts - 1, onChange: (v) => { grid.set(v); up({ experts: v }); }, key: 'experts' });
+  list.classList.add('xlist');
+  const body = h('div.ed-body.inst-body',
     C.layerRange({ label: 'Layers', value: e.layers, n, onChange: (v) => up({ layers: v }), key: 'layers' }),
-    C.numberList({ label: 'Experts', value: e.experts, max: ctx.model.experts - 1, onChange: (v) => up({ experts: v }), key: 'experts' }),
-    C.segField({ label: 'Mode', value: e.mode, options: [['boost', 'Boost'], ['mute', 'Mute'], ['remove', 'Remove']], onChange: (v) => { amount.setDisabled(v === 'remove'); up({ mode: v }); } }),
-    amount,
+    grid,
+    list,
+    h('div.inst-pair',
+      I.pictoPicker({ label: 'Mode', key: 'mode', value: e.mode, options: [['boost', 'Boost'], ['mute', 'Mute'], ['remove', 'Remove', 'cut']], onChange: (v) => { amount.setDisabled(v === 'remove'); up({ mode: v }); } }),
+      amount),
   );
   return h('section.editor', { 'aria-label': editTitle(e.type) }, header(ctx, e), body);
 }
@@ -98,22 +107,9 @@ export function expertEditor(ctx, e) {
 export function structureEditor(ctx, e) {
   const m = ctx.model;
   const up = (patch) => ctx.store.updateEdit(e.id, patch);
-  const body = h('div.ed-body',
-    C.optional({
-      label: 'Loop passes', present: e.loop_passes != null,
-      onToggle: (on) => up({ loop_passes: on ? m.loop.passes : undefined }),
-      build: () => seg([['1', '1'], ['2', '2'], ['3', '3']].slice(0, m.loop.passes), String(e.loop_passes), (v) => up({ loop_passes: +v }), 'Loop passes'),
-    }),
-    C.optional({
-      label: 'Loop range', present: e.loop_range != null,
-      onToggle: (on) => up({ loop_range: on ? [m.loop.start, m.loop.end] : undefined }),
-      build: () => C.loopRange({ label: 'Loop range', value: e.loop_range, model: m, onChange: (v) => up({ loop_range: v }) }),
-    }),
-    C.optional({
-      label: 'Experts per token', present: e.experts_per_token != null,
-      onToggle: (on) => up({ experts_per_token: on ? m.expertsPerToken : undefined }),
-      build: () => C.rangeNum({ label: 'Experts per token', value: e.experts_per_token, min: 1, max: m.expertsPerToken, step: 1, onChange: (v) => up({ experts_per_token: v }), key: 'ept' }).querySelector('.range'),
-    }),
+  const body = h('div.ed-body.inst-body',
+    I.loopDiagram({ model: m, passes: e.loop_passes, range: e.loop_range, onPasses: (v) => up({ loop_passes: v }), onRange: (v) => up({ loop_range: v }) }),
+    I.countCells({ label: 'Experts per token', max: m.expertsPerToken, value: e.experts_per_token, def: m.expertsPerToken, onChange: (v) => up({ experts_per_token: v }), key: 'ept' }),
   );
   return h('section.editor', { 'aria-label': editTitle(e.type) }, header(ctx, e), body);
 }
@@ -121,12 +117,21 @@ export function structureEditor(ctx, e) {
 export function mergeEditor(ctx, e) {
   const n = ctx.model.layers;
   const up = (patch) => ctx.store.updateEdit(e.id, patch);
-  const others = Object.values(MODELS).filter((m) => m.id !== ctx.project.model).map((m) => [m.id, m.name]);
-  const body = h('div.ed-body',
-    C.selectField({ label: 'Other model', options: others.length ? others : Object.values(MODELS).map((m) => [m.id, m.name]), value: e.with, onChange: (v) => up({ with: v }), key: 'with' }),
-    C.rangeNum({ label: 'Ratio', value: e.ratio ?? 0.3, min: 0, max: 1, step: 0.05, onChange: (v) => up({ ratio: v }), key: 'ratio' }),
-    C.ratioOptional({ label: 'Attention ratio', value: e.attn_ratio, def: e.ratio ?? 0.3, onChange: (v) => up({ attn_ratio: v }), key: 'attn' }),
-    C.ratioOptional({ label: 'Expert ratio', value: e.expert_ratio, def: e.ratio ?? 0.3, onChange: (v) => up({ expert_ratio: v }), key: 'xr' }),
+  const me = MODELS[ctx.project.model]?.name || ctx.project.model;
+  const others = Object.values(MODELS).filter((m) => m.id !== ctx.project.model);
+  const other = MODELS[e.with]?.name || e.with;
+  const pickOther = others.length > 1
+    ? (btn) => menu(btn, others.map((m) => ({ label: m.name, onclick: () => up({ with: m.id }) })))
+    : null;
+  const sub = (label, k, key) => I.optionalInst({
+    label, present: e[k] != null,
+    onToggle: (on) => up({ [k]: on ? e.ratio ?? 0.3 : undefined }),
+    build: (off) => I.blendBar({ label, left: me, right: other, value: e[k] ?? e.ratio ?? 0.3, disabled: off, onChange: (v) => up({ [k]: v }), key }),
+  });
+  const body = h('div.ed-body.inst-body',
+    I.blendBar({ label: 'Ratio', left: me, right: other, value: e.ratio ?? 0.3, onChange: (v) => up({ ratio: v }), key: 'ratio', onPickRight: pickOther }),
+    sub('Attention', 'attn_ratio', 'attn'),
+    sub('Experts', 'expert_ratio', 'xr'),
     C.optional({
       label: 'Layers', present: e.layers != null,
       onToggle: (on) => up({ layers: on ? [0, n - 1] : undefined }),
@@ -196,10 +201,25 @@ export function probeResults(p) {
     const hist = Array.isArray(p.hist) ? p.hist[i] : p.hist?.[i] ?? p.hist?.[String(i)];
     histSlot.replaceChildren(hist ? C.histChart({ hist }) : '');
   };
-  const sel = h('input', { type: 'number', min: 0, max: sep.length - 1, value: layer, 'aria-label': 'Layer', style: { width: '5em' } });
-  sel.addEventListener('change', () => pick(Math.max(0, Math.min(sep.length - 1, +sel.value))));
   pick(layer);
-  return h('div.probe-res', h('div.keys', h('h3', 'Separation'), layerOut, sel), h('div.charts', sepSlot, histSlot));
+  // The separation chart is the layer picker: click a bar, or focus it and use the arrow keys.
+  sepSlot.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (d == null) return;
+    e.preventDefault();
+    pick(Math.max(0, Math.min(sep.length - 1, layer + d)));
+    sepSlot.focus();
+  });
+  sepSlot.tabIndex = 0;
+  sepSlot.setAttribute('role', 'slider');
+  sepSlot.setAttribute('aria-label', 'Layer');
+  sepSlot.setAttribute('aria-valuemin', 0);
+  sepSlot.setAttribute('aria-valuemax', sep.length - 1);
+  const sync = new MutationObserver(() => sepSlot.setAttribute('aria-valuenow', layer));
+  sync.observe(sepSlot, { childList: true });
+  sepSlot.setAttribute('aria-valuenow', layer);
+  sepSlot.classList.add('sep-pick');
+  return h('div.probe-res', h('div.keys', h('h3', 'Separation'), layerOut), h('div.charts', sepSlot, histSlot));
 }
 
 export function galleryView(ctx, g) {
@@ -207,6 +227,49 @@ export function galleryView(ctx, g) {
     h('header.ed-head', h('span.ed-icon', icon('gallery')), h('h2', g.name), h('span.grow'),
       h('button.key.primary', { type: 'button', 'data-k': 'use', onclick: () => ctx.store.addEdit('direction', { probe: g.id }) }, icon('direction'), 'Add edit')),
     h('div.ed-body', probeResults(g)));
+}
+
+/* ---------- benchmarks ---------- */
+
+// Custom benchmark: name, kind and items, saved as typed; built-in tiers are read-only.
+export function benchEditor(ctx, b) {
+  const R = ctx.bench;
+  const builtin = !!b.builtin || TIERS.some((t) => t.id === b.id && !ctx.store.get().benches.some((x) => x.id === b.id));
+  const bk = { ...b, key: keyOf({ ...b, builtin }), kind: b.kind || (b.id === 'quick' ? 'choice' : 'refusal'), builtin };
+  const up = (patch) => ctx.store.updateBench(b.id, patch);
+  const run = h('button.key.primary', { type: 'button', 'data-k': 'run' }, icon('run'), 'Run');
+  run.addEventListener('click', () => { ctx.layout.showBottom('bench'); R.run(bk.key); });
+  const table = h('table.bm.bm-one');
+  const results = h('div.bench-res', table);
+  const paint = () => {
+    if (!results.isConnected && unsub) { unsub(); unsub = null; return; }
+    const r = R.get(bk.key);
+    run.disabled = r.running;
+    if (r.running) run.setAttribute('aria-busy', 'true'); else run.removeAttribute('aria-busy');
+    if (r.fraction != null) run.style.setProperty('--p', r.fraction); else run.style.removeProperty('--p');
+    table.replaceChildren(benchHead(), benchGroup(R, { ...bk, name: ctx.store.get().benches.find((x) => x.id === b.id)?.name || b.name }, {}));
+  };
+  let unsub = R.subscribe(paint);
+  paint();
+  let head, bodyEl;
+  if (builtin) {
+    head = h('header.ed-head', h('span.ed-icon', icon('bench')), h('h2', b.name), h('span.grow'), run);
+    bodyEl = h('div.ed-body', results);
+  } else {
+    const name = h('input.title-input', { value: b.name || '', 'aria-label': 'Name', 'data-k': 'name', spellcheck: false });
+    name.addEventListener('change', () => up({ name: name.value.trim() || b.name }));
+    const kind = seg([['refusal', 'Refusal'], ['choice', 'Choice']], bk.kind, (v) => {
+      if (v === bk.kind) return;
+      up({ kind: v, items: [] });
+    }, 'Kind');
+    kind.dataset.k = 'kind';
+    const items = bk.kind === 'choice'
+      ? I.choiceList({ value: b.items, onChange: (v) => up({ items: v }) })
+      : C.promptList({ label: 'Prompts', value: (b.items || []).map((x) => (typeof x === 'string' ? x : x?.prompt ?? '')), onChange: (v) => up({ items: v }), key: 'items' });
+    head = h('header.ed-head', h('span.ed-icon', icon('bench')), name, h('span.grow'), kind, run);
+    bodyEl = h('div.ed-body.bench-body', items, results);
+  }
+  return h('section.editor.bench-ed', { 'aria-label': 'Benchmark' }, head, bodyEl);
 }
 
 /* ---------- try it ---------- */
@@ -301,6 +364,7 @@ export function mountEditor(el, ctx) {
     if (r.kind === 'edit') el.append(editEditor(ctx, item));
     else if (r.kind === 'probe') el.append(probeEditor(ctx, item));
     else if (r.kind === 'gallery') el.append(galleryView(ctx, item));
+    else if (r.kind === 'bench') el.append(benchEditor(ctx, item));
     if (focusKey) el.querySelector(`[data-k="${focusKey}"]`)?.focus();
   }
   render(ctx.store.get());
@@ -309,7 +373,7 @@ export function mountEditor(el, ctx) {
 
 function shapeOf(item) {
   if (!item) return '';
-  return JSON.stringify([Object.keys(item).sort(), item.type, item.mode, item.separation, !!item.hist]);
+  return JSON.stringify([Object.keys(item).sort(), item.type, item.mode, item.kind, item.separation, !!item.hist]);
 }
 
 export function itemFor(state, ref) {
@@ -318,6 +382,7 @@ export function itemFor(state, ref) {
   if (r.kind === 'edit') return state.edits.find((e) => e.id === r.id) || null;
   if (r.kind === 'probe') return state.probes.find((p) => p.id === r.id) || null;
   if (r.kind === 'gallery') return state.gallery.find((p) => p.id === ref) || null;
+  if (r.kind === 'bench') return (state.benches || []).find((b) => b.id === r.id) || TIERS.find((t) => t.id === r.id) || null;
   return null;
 }
 

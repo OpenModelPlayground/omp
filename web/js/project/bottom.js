@@ -1,34 +1,10 @@
 import * as api from '../api.js';
-import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, seg, busy, fmt, clear, listOf, parsePrompts } from '../ui.js';
+import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, busy, fmt, clear, listOf } from '../ui.js';
+import { benchGroup, benchHead, runKey } from './results.js';
 import { tuneChart } from '../controls.js';
 import { when } from '../pages/common.js';
 
-const TIERS = [
-  ['instant', 'Instant'],
-  ['quick', 'Quick'],
-  ['full', 'Full'],
-];
-
-// Normalise GET /results into {tierKey: result}. tierKey is the tier, or "custom:<bench_id>".
-export function normResults(r) {
-  const out = {};
-  const list = Array.isArray(r) ? r : Array.isArray(r?.results) ? r.results : null;
-  if (list) {
-    for (const x of list) out[x.tier === 'custom' && x.bench_id ? `custom:${x.bench_id}` : x.tier] = x.result ?? x;
-  } else if (r && typeof r === 'object') {
-    Object.assign(out, r.results && typeof r.results === 'object' ? r.results : r);
-  }
-  return out;
-}
-
-// [label, value] pairs worth showing for a tier result.
-function metrics(tier, r) {
-  if (!r) return [];
-  if (tier === 'instant') return [['refusal', r.refusal], ['drift', r.drift]];
-  if (tier === 'quick') return [['accuracy', r.accuracy]];
-  if (tier === 'full') return [['refused', r.refusals != null ? `${r.refusals}/${r.total}` : null]];
-  return Object.entries(r).filter(([, v]) => typeof v === 'number');
-}
+export { normResults } from './results.js';
 
 export function mountBottom(el, ctx) {
   const { store, pid } = ctx;
@@ -76,127 +52,32 @@ export function mountBottom(el, ctx) {
     },
   };
 
-  /* ---------- benchmarks ---------- */
+  /* ---------- benchmarks: results only ---------- */
 
   function benchPane(pane, ctx) {
-    const cache = {}; // fp -> {tierKey: result}
-    const fetched = new Set();
-    let original = {};
-    const body = h('tbody');
-    const err = h('p.err', { role: 'alert' });
-    const table = h('table.tbl.bench', h('thead', h('tr',
-      h('th', { scope: 'col' }, 'Benchmark'), h('th', { scope: 'col' }, 'Original → edited'), h('th.act', h('span.sr', 'Run')))), body);
-    const newForm = benchForm();
-    pane.append(h('div.bench-wrap', h('div.bench-main', table, err), newForm.el));
-
-    async function fetchFp(fp, target) {
-      if (!fp || fetched.has(fp)) return;
-      fetched.add(fp);
-      try {
-        const r = normResults(await api.getResults(pid, fp));
-        Object.assign(target === 'orig' ? original : (cache[fp] ||= {}), r);
-        render(store.get());
-      } catch { fetched.delete(fp); }
-    }
-
-    async function runTier(btn, tierKey) {
-      const [tier, benchId] = tierKey.startsWith('custom:') ? ['custom', tierKey.slice(7)] : [tierKey, null];
-      err.textContent = '';
-      await busy(btn, async (prog) => {
-        try {
-          const stack = await store.flush();
-          const fp = store.get().project.fp;
-          const input = (s) => ({ tier, stack: s, ...(benchId ? { bench_id: benchId } : {}) });
-          const onProgress = (s) => { const f = ctx.jobs.fraction(s); if (f != null) prog(f); };
-          const jobs = [ctx.jobs.run('bench', input(stack), { onProgress }).then((r) => { (cache[fp] ||= {})[tierKey] = r; })];
-          if (!original[tierKey]) jobs.push(ctx.jobs.run('bench', input(''), {}).then((r) => { original[tierKey] = r; }));
-          await Promise.all(jobs);
-        } catch (e) {
-          if (!e.cancelled) err.textContent = e.message;
-        }
-        render(store.get());
-      });
-    }
-
-    function row(label, tierKey, extra) {
-      const fp = store.get().project?.fp;
-      const ed = cache[fp]?.[tierKey];
-      const or = original[tierKey];
-      const tier = tierKey.startsWith('custom:') ? 'custom' : tierKey;
-      const names = new Set([...metrics(tier, or).map((m) => m[0]), ...metrics(tier, ed).map((m) => m[0])]);
-      if (!names.size) names.add(tier === 'quick' ? 'accuracy' : tier === 'full' ? 'refused' : tier === 'instant' ? 'refusal' : 'score');
-      if (tier === 'instant') names.add('drift');
-      const ov = Object.fromEntries(metrics(tier, or));
-      const ev = Object.fromEntries(metrics(tier, ed));
-      const cells = [...names].map((n) => h('span.readout.sm.pair', h('span.u', n), h('span.v', fmt(ov[n])), h('span.arrow', { 'aria-label': 'to' }, '→'), h('span.v', fmt(ev[n]))));
-      const run = h('button.key', { type: 'button', 'data-tier': tierKey }, icon('run'), 'Run');
-      run.addEventListener('click', () => runTier(run, tierKey));
-      return h('tr', h('th', { scope: 'row' }, label, extra || ''), h('td', h('div.pairs', cells)), h('td.act', h('div.keys.nowrap', run, extra?.del || null)));
-    }
-
+    const R = ctx.bench;
+    const all = h('button.key', { type: 'button', 'data-tier': 'all', onclick: () => R.runAll() }, icon('run'), 'Run all');
+    const table = h('table.bm');
+    pane.append(table);
+    pane.classList.add('bm-pane');
     let last = '';
-    function render(state) {
+    function render() {
+      const state = store.get();
       if (!state.project) return;
-      const sig = JSON.stringify([state.project.fp, state.benches, cache[state.project.fp], original]);
+      const list = R.list(state);
+      const sig = JSON.stringify([state.project.fp, list, list.map((b) => R.get(b.key))]);
       if (sig === last) return;
       last = sig;
-      clear(body);
-      for (const [t, l] of TIERS) body.append(row(l, t));
-      for (const b of state.benches) {
-        const del = confirmIcon('trash', 'Delete', async () => {
-          try { await api.deleteBench(pid, b.id); await store.reloadBenches(); } catch (e) { err.textContent = e.message; }
-        });
-        const tr = row(b.name || b.id, `custom:${b.id}`, null);
-        tr.lastChild.firstChild.append(del);
-        tr.firstChild.append(h('span.kind', b.kind === 'choice' ? 'choice' : 'refusal'));
-        body.append(tr);
-      }
+      const busy = R.anyRunning();
+      all.disabled = busy;
+      if (busy) all.setAttribute('aria-busy', 'true'); else all.removeAttribute('aria-busy');
+      table.replaceChildren(benchHead(all), ...list.map((b) => benchGroup(R, b, {
+        onOpen: (x) => store.open(`bench:${x.id}`),
+        runKey: (x, r) => runKey(R, x, r),
+      })));
     }
-
-    function benchForm() {
-      const name = h('input', { id: 'nb-name', placeholder: 'my bench', autocomplete: 'off', spellcheck: false });
-      let kind = 'refusal';
-      const items = h('textarea', { id: 'nb-items', rows: 4, spellcheck: false, 'aria-label': 'Items' });
-      const ferr = h('span.err', { role: 'alert' });
-      items.addEventListener('dragover', (e) => e.preventDefault());
-      items.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        let t = '';
-        for (const f of e.dataTransfer.files) t += (t ? '\n' : '') + (await f.text());
-        items.value = (items.value ? items.value + '\n' : '') + t.trim();
-      });
-      const submit = h('button.key', { type: 'submit' }, icon('plus'), 'Add');
-      const el = h('form.bench-new', {
-        'aria-label': 'New benchmark',
-        onsubmit: async (ev) => {
-          ev.preventDefault();
-          ferr.textContent = '';
-          const list = kind === 'choice' ? parseChoice(items.value) : parsePrompts(items.value);
-          if (!list || !list.length) { ferr.textContent = 'Check items'; items.focus(); return; }
-          await busy(submit, async () => {
-            try {
-              await api.createBench(pid, { name: name.value.trim() || 'bench', kind, items: list });
-              name.value = items.value = '';
-              await store.reloadBenches();
-            } catch (e) { ferr.textContent = e.message; }
-          });
-        },
-      },
-      h('h3', 'New benchmark'),
-      h('div.keys', h('label.sr', { for: 'nb-name' }, 'Name'), name, seg([['refusal', 'Refusal'], ['choice', 'Choice']], kind, (v) => { kind = v; }, 'Kind')),
-      items,
-      h('div.keys', submit, ferr));
-      return { el };
-    }
-
-    return {
-      update(state) {
-        if (!state.project) return;
-        fetchFp(state.project.fp, 'edited');
-        if (state.project.base_fp) fetchFp(state.project.base_fp, 'orig');
-        render(state);
-      },
-    };
+    R.subscribe(render);
+    return { update(state) { R.sync(state); render(); } };
   }
 
   /* ---------- tune ---------- */
@@ -310,22 +191,4 @@ export function mountBottom(el, ctx) {
 
     return { load };
   }
-}
-
-function parseChoice(text) {
-  text = text.trim();
-  try {
-    const v = JSON.parse(text);
-    if (Array.isArray(v) && v.every((x) => x && typeof x === 'object')) return v;
-  } catch { /* try lines */ }
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const v = JSON.parse(line);
-      if (!v || typeof v !== 'object') return null;
-      out.push(v);
-    } catch { return null; }
-  }
-  return out;
 }

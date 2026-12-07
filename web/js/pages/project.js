@@ -10,6 +10,7 @@ import { mountSide } from '../project/side.js';
 import { mountBottom } from '../project/bottom.js';
 import { mountTrial } from '../project/trial.js';
 import { mountToml } from '../project/toml.js';
+import { createResults } from '../project/results.js';
 
 const { h, icon, iconKey, seg, clear } = ui;
 
@@ -21,7 +22,14 @@ const panelName = ['a', 'b', 'c'].includes(q.get('panel')) ? q.get('panel') : 'p
 
 const store = createStore(pid);
 const modeSeg = seg([['ide', 'IDE'], ['trial', 'Trial']], mode, setMode, 'Mode');
-const crumb = { label: '' };
+const crumb = {
+  label: '',
+  async onRename(name) {
+    await store.rename(name);
+    if (ctx.project) ctx.project.name = name;
+    document.title = `${name} | OMP`;
+  },
+};
 const frame = mountFrame({ crumbs: [crumb], middle: modeSeg });
 const main = document.getElementById('main');
 
@@ -148,6 +156,7 @@ const ctx = {
     structureEditor: E.structureEditor,
     mergeEditor: E.mergeEditor,
     probeEditor: E.probeEditor,
+    benchEditor: E.benchEditor,
     galleryView: E.galleryView,
     probeResults: E.probeResults,
     tuneControl: E.tuneControl,
@@ -176,7 +185,8 @@ function tabLabel(state, ref) {
   if (ref === 'toml') return ['text', 'Stack text'];
   const r = parseRef(ref);
   const item = E.itemFor(state, ref);
-  if (!item) return [r.kind === 'edit' ? 'direction' : 'probe', r.id];
+  if (!item) return [r.kind === 'edit' ? 'direction' : r.kind === 'bench' ? 'bench' : 'probe', r.id];
+  if (r.kind === 'bench') return ['bench', item.name || item.id];
   if (r.kind === 'edit') return [item.type, E.editLabel(item, state)];
   return [r.kind === 'gallery' ? 'gallery' : 'probe', item.name || item.id];
 }
@@ -254,6 +264,7 @@ async function start() {
   if (crumbEl) crumbEl.textContent = st.project.name || pid;
   document.title = `${st.project.name || 'Project'} | OMP`;
 
+  ctx.bench = createResults(ctx);
   const sideCtl = mountSide(side, ctx);
   bottom = mountBottom(bottomEl, ctx);
   const toml = mountToml(tomlEl, ctx);

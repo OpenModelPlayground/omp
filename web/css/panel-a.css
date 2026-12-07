@@ -67,7 +67,8 @@
 
 /* Lanes: every switched-on edit leaves a mark on its layers */
 .pa-svg .lane .lmk { fill: var(--edge); }
-.pa-svg .lane .lmk-x { fill: var(--surface); }
+.pa-svg .lane .lmk.beam, .pa-svg .lane.sel.merge .lmk.beam { fill: var(--accent); stroke: none; }
+.pa-svg .lane.off .lmk.beam { fill: var(--edge); }
 .pa-svg .lane.merge .lmk { stroke: var(--edge); stroke-width: 1; }
 .pa-svg .lane.sel .lmk { fill: var(--accent); }
 .pa-svg .lane.sel.merge .lmk { stroke: var(--accent); }
@@ -123,6 +124,7 @@
               linear-gradient(-45deg, transparent calc(50% - 0.8px), var(--fg) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px));
 }
 .pa-experts.off .x.on { opacity: 0.55; }
+.pa-ctl .seg button { display: inline-flex; align-items: center; white-space: nowrap; }
 .pa-gl { position: relative; display: inline-block; width: 12px; height: 12px; border: 1px solid; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
 .pa-xout { min-width: 6.5em; }
 
@@ -143,7 +145,8 @@
 /* Probe: the column carries separation, so the shared chart is replaced by the layer's histogram. */
 .pa-probe.editor { padding: 0; max-width: 620px; }
 .pa-probe .probe-res { display: none; }
-.pa-probe .ed-head { margin-bottom: var(--s-3); }
+.pa-probe .ed-head { margin-bottom: var(--s-3); flex-wrap: wrap; row-gap: var(--s-2); }
+.pa-probe .ed-head .title-input { flex: 1 1 8em; min-width: 0; }
 .pa-probe .prompt-cols { grid-template-columns: 1fr 1fr; }
 .pa-probe .prompts textarea { min-height: 120px; }
 .pa-hist { display: grid; gap: var(--s-2); justify-items: start; }

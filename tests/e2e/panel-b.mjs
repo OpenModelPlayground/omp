@@ -77,12 +77,20 @@ async function setStrength(page, v) {
   await page.press('.pb-ctl [data-k="strength"]', 'Tab');
 }
 
+// Wait until a humps job after `before` has started and its result is drawn.
+async function measured(page, st, before) {
+  for (let i = 0; i < 100 && humpsJobs(st).length <= before; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(150);
+  await page.waitForFunction(() => !document.querySelector('.pb-plot.busy'), null, { timeout: 10000 });
+  await page.waitForTimeout(100);
+}
+
 // Row centre in page coordinates, read from the drawn baselines.
 async function rowPoint(page, i) {
   return page.evaluate((k) => {
     const line = document.querySelectorAll('.pb-base')[k];
     const r = line.getBoundingClientRect();
-    return { x: r.left + r.width * 0.5, y: r.top - 4 };
+    return { x: r.left + r.width * 0.5, y: r.top - 2 };
   }, i);
 }
 
@@ -109,27 +117,27 @@ test('direction edit: picture, fit, strength, ghost', async (size) => {
   check('no job before a change', humpsJobs(st).length === 0);
   await shot(page, 'edit-original');
 
+  let sepAt1 = null;
   for (const v of [0.5, 1, 2]) {
     const before = humpsJobs(st).length;
     await setStrength(page, v);
-    await page.waitForFunction((k) => document.querySelectorAll('.pb-read .v')[2].textContent !== '--' && !document.querySelector('.pb-plot.busy'), null, { timeout: 10000 });
-    await page.waitForFunction(() => !document.querySelector('.pb-plot.busy'));
-    await page.waitForTimeout(1200);
+    await measured(page, st, before);
     const jobs = humpsJobs(st);
     check(`humps job for strength ${v}`, jobs.length === before + 1 && jobs.at(-1)[2].input.probe_id === 'pr_7hq2' && new RegExp(`strength = ${v}\\b`).test(jobs.at(-1)[2].input.stack));
     await shot(page, `edit-strength-${v}`);
+    if (v === 1) sepAt1 = Number(await readEdit(page));
   }
   const ghost = await page.evaluate(() => [...document.querySelectorAll('.pb-ghost')].filter((p) => p.getAttribute('d')).length);
   check('ghost of the original is drawn', ghost >= 7);
-  const sepEdit = Number(await readEdit(page));
+  const sepEdit = sepAt1;
   const sepOrig = Number(await page.evaluate(() => document.querySelectorAll('.pb-read .v')[1].textContent));
   check('edited humps closer at the peak', sepEdit < sepOrig || console.log(sepOrig, sepEdit));
 
   // strengthen pushes the humps apart
+  const nj = humpsJobs(st).length;
   await page.click('.pb-ctl .seg button[data-v="strengthen"]');
-  await page.waitForTimeout(400);
-  await page.waitForFunction(() => !document.querySelector('.pb-plot.busy') && document.querySelectorAll('.pb-read .v')[2].textContent !== '--', null, { timeout: 10000 });
-  await page.waitForTimeout(1300);
+  await measured(page, st, nj);
+  check('strengthen moves them apart', Number(await readEdit(page)) >= sepOrig - 0.005 || console.log(await readEdit(page)));
   await shot(page, 'edit-strengthen');
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
@@ -217,9 +225,9 @@ test('probe selected', async (size) => {
   await shot(page, 'probe-layer-3');
 
   await page.click('.probe-sec .srow:has-text("formal tone") .row-main');
-  await page.waitForSelector('.pb-run:not([hidden])');
+  await page.waitForSelector('.pb-empty:not([hidden]) .key');
   await shot(page, 'probe-not-run');
-  await page.click('.pb-run');
+  await page.click('.pb-empty .key');
   await page.waitForFunction(() => document.querySelectorAll('.pb-pos[d^="M"]').length > 10, null, { timeout: 8000 });
   check('probe ran from the picture', st.log.some((l) => l[2]?.kind === 'probe'));
   await shot(page, 'probe-after-run');

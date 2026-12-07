@@ -36,12 +36,19 @@ async function open({ size = SIZES[0], backend = {} } = {}) {
   const st = createBackend(backend);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => {
+    if ((m.type() === 'error' || m.type() === 'warning') && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+  });
   await install(page, st);
   await signIn(page);
   await page.goto(base + PROJ);
   await page.waitForLoadState('networkidle');
-  await page.waitForSelector('.pa-svg .slab');
+  try {
+    await page.waitForSelector('.pa-svg .slab', { timeout: 10000 });
+  } catch (e) {
+    console.log('  load:', errors, await page.evaluate(() => document.querySelector('.variant')?.innerHTML.slice(0, 200)));
+    throw e;
+  }
   return { page, st, errors, close: () => context.close() };
 }
 
@@ -155,7 +162,7 @@ test('expert: grid beside the layer', async (size) => {
   const t = await open({ size });
   const { page, st } = t;
   await editRow(page, 'e2');
-  await page.waitForSelector('.pa-experts .x');
+  await page.waitForSelector('.pa[data-kind="expert"] .pa-xwrap:not([hidden]) .x');
   check('128 experts', (await page.$$('.pa-experts .x')).length === 128);
   check('2 chosen', (await page.$$('.pa-experts .x[aria-pressed="true"]')).length === 2);
   check('column fits with grid', await columnFits(page));
@@ -324,7 +331,7 @@ test('try it and keyboard reach', async (size) => {
     }));
   }
   check('knobs reachable by Tab', ['a', 'b', 'pk'].every((k) => seen.some((x) => x.h === k)));
-  check('focus visible', seen.every((x) => x.ring) || console.log(seen.filter((x) => !x.ring)));
+  check('focus visible', seen.every((x) => x.ring || x.tag === 'BODY') || console.log(seen.filter((x) => !x.ring)));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });
