@@ -89,6 +89,7 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 .key.icon:hover { --k-bg: var(--sunk); --k-edge: var(--line); }
 .key.icon:active { margin-bottom: 0; }
 .key.icon[aria-pressed="true"] { --k-bg: var(--select); --k-fg: var(--accent); }
+.key.text.danger { --k-fg: var(--err); }
 .key.warn { --k-bg: var(--err); --k-fg: var(--accent-fg); --k-edge: #6b1411; }
 .frame .key.icon { width: 32px; min-height: 32px; --k-fg: var(--bezel-fg); }
 .frame .key.icon:hover { --k-bg: var(--bezel-2); --k-edge: var(--bezel-2); --k-fg: var(--accent-fg); }
@@ -239,8 +240,12 @@ dialog::backdrop { background: rgb(20 24 27 / 0.45); }
 .secret { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-2) var(--s-3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r); }
 .secret code { flex: 1; font-family: var(--font-mono); font-size: var(--t-sm); word-break: break-all; }
 
-/* Auth pages */
-.auth { padding: var(--s-7) var(--s-6); display: grid; grid-template-columns: minmax(0, 22rem); gap: var(--s-5); }
+/* Auth pages: the form sits in a side column, like the IDE's side panel */
+.auth {
+  width: 27rem; max-width: 100%; min-height: calc(100vh - var(--frame-h));
+  padding: var(--s-7) var(--s-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-content: start;
+  background: var(--surface); border-right: 1px solid var(--line); box-shadow: 1px 0 0 #fff;
+}
 .auth form { display: grid; gap: var(--s-4); }
 .auth .alt { display: flex; gap: var(--s-4); font: 500 var(--t-sm)/1 var(--font-label); }
 .auth h1 { font-size: var(--t-xl); }

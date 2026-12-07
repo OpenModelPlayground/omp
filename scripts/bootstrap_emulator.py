@@ -37,6 +37,11 @@ SECRET = {
     "stripe_webhook_secret": "whsec_test_fake",
     "hf_token": "",
 }
+LOGS = {
+    "Effect": "Allow",
+    "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+    "Resource": "*",
+}
 _CRED_VARS = (
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
@@ -319,11 +324,7 @@ def api_policy(account, pool_id, secret_arn, bucket):
             "Resource": f"arn:aws:cognito-idp:{REGION}:{account}:userpool/{pool_id}",
         },
         {"Effect": "Allow", "Action": ["ecs:RunTask", "ecs:StopTask"], "Resource": "*"},
-        {
-            "Effect": "Allow",
-            "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
-            "Resource": "*",
-        },
+        LOGS,
     ]
 
 
@@ -337,7 +338,8 @@ def deploy_fake_stripe(boto3, account):
                 "Effect": "Allow",
                 "Action": ["s3:PutObject"],
                 "Resource": f"arn:aws:s3:::{NAMES['stripe_bucket']}/*",
-            }
+            },
+            LOGS,
         ],
     )
     code = zip_one(os.path.join(ROOT, "scripts", "fake_stripe.py"), "fake_stripe.py")

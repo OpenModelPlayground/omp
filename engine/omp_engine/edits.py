@@ -30,7 +30,9 @@ def _layers(m, edit: dict) -> None:
         raise StackError(f"{edit['id']}: layers must be below {m.num_layers}")
 
 
-def check(m, edit: dict) -> None:
+def check(m, edit: dict, removed: dict | None = None, top_k: int | None = None) -> None:
+    """Raise StackError if `edit` does not fit `m`. `removed` collects the experts removed per
+    layer by earlier edits of the same stack; `top_k` is the experts per token the stack ends with."""
     kind, eid = edit["type"], edit["id"]
     if kind == "direction":
         _layers(m, edit)
@@ -43,6 +45,15 @@ def check(m, edit: dict) -> None:
         _layers(m, edit)
         if max(edit["experts"]) >= m.num_experts:
             raise StackError(f"{eid}: experts must be below {m.num_experts}")
+        if edit["mode"] == "remove":
+            removed = {} if removed is None else removed
+            top_k = top_k or m.experts_per_token
+            lo, hi = edit["layers"]
+            for layer in range(lo, hi + 1):
+                gone = removed.setdefault(layer, set())
+                gone |= set(edit["experts"])
+                if m.num_experts - len(gone) < top_k:
+                    raise StackError(f"{eid}: layer {layer} would keep fewer than {top_k} experts")
     elif kind == "structure":
         b = m.base_structure
         if "loop_passes" in edit and not 1 <= edit["loop_passes"] <= b["passes"]:
@@ -87,7 +98,7 @@ def direction(m, edit: dict, directions) -> None:
     v_all = _unit(directions(edit["probe"]), m)
     a_all = _unit(directions(edit["to"]), m) if edit["mode"] == "link" else v_all
     sign = -1.0 if edit["mode"] == "remove" else 1.0
-    targets = edit.get("targets", ["attn", "mlp"])
+    targets = edit.get("targets", ["attn"])
     for layer, w in tent(*edit["layers"], edit.get("peak")).items():
         src = edit.get("source_layer", layer)
         v, a = v_all[src], a_all[src] * sign * w * edit["strength"]

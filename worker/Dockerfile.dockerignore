@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!shared/
+!engine/
+!worker/
+**/__pycache__
+**/*.pyc

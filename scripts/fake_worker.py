@@ -143,7 +143,13 @@ class FakeWorker(threading.Thread):
             fields = {"status": "error", "error": str(err)[:200], "updated": now()}
         db.set_fields(job["PK"], job["SK"], fields)
         self.last_active = now()
-        db.set_fields(f"USER#{self.uid}", "LEASE", {"last_active": self.last_active})
+        db.set_fields(
+            f"USER#{self.uid}",
+            "LEASE",
+            {"last_active": self.last_active},
+            "lease_id = :lid",
+            values={":lid": self.lease_id},
+        )
         self.done_jobs.append(job["SK"].removeprefix("JOB#"))
         return True
 

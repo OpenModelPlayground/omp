@@ -16,6 +16,7 @@ REPOS = {
     "caveling-2-mini": "caveman-so/caveling-2-mini",
 }
 Directions = Callable[[str], Tensor]
+REPLY = ("<|message_model|>", "<|content_text|>")
 
 
 def source(model_id: str) -> str:
@@ -148,9 +149,15 @@ class Model:
     def check(self, stack: dict) -> None:
         if stack["model"] != self.id:
             raise omp_stack.StackError("stack is for another model")
-        for edit in stack["edit"]:
-            if edit["on"]:
-                edits.check(self, edit)
+        on = [e for e in stack["edit"] if e["on"]]
+        # routing uses the experts per token the whole stack ends with
+        top_k = self.base_structure["top_k"]
+        for edit in on:
+            if edit["type"] == "structure":
+                top_k = edit.get("experts_per_token", top_k)
+        removed: dict[int, set] = {}
+        for edit in on:
+            edits.check(self, edit, removed, top_k)
 
     @torch.no_grad()
     def apply(self, stack: dict, directions: Directions | None = None) -> None:
@@ -163,10 +170,19 @@ class Model:
 
     # Running
 
-    def format(self, messages: list[dict]) -> str:
-        return self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True
+    def format(self, messages: list[dict], reply: bool = True, **kw) -> str:
+        """The chat template with thinking off. Inkling's template adds no generation prompt, so
+        the next token would always be the reply header; with `reply` the header and text marker
+        are appended, and the next token is the first word of the answer."""
+        text = self.tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True, reasoning_effort="none", **kw
         )
+        return text + self.reply_prefix if reply else text
+
+    @property
+    def reply_prefix(self) -> str:
+        vocab = self.tokenizer.get_vocab()
+        return "".join(REPLY) if all(t in vocab for t in REPLY) else ""
 
     def batches(self, prompts: list[str]) -> Iterator[tuple[dict, Tensor]]:
         """Chat-formatted, right-padded batches of single user turns, with the index of each

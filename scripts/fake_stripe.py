@@ -19,6 +19,7 @@ def handler(event, context):
     if method != "POST" or event.get("rawPath") != "/v1/checkout/sessions":
         return _reply(404, {"error": {"message": "unknown route"}})
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    print("DEBUG", sorted(headers), repr(headers.get("authorization", ""))[:30])
     if headers.get("authorization") != "Bearer " + os.environ["FAKE_STRIPE_KEY"]:
         return _reply(401, {"error": {"message": "invalid api key"}})
     body = event.get("body") or ""

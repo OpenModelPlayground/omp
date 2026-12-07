@@ -1,5 +1,5 @@
 import * as api from '../api.js';
-import { h, icon, key, iconKey, confirmIcon, toggle, seg, busy, fmt, clear, listOf, parsePrompts } from '../ui.js';
+import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, seg, busy, fmt, clear, listOf, parsePrompts } from '../ui.js';
 import { tuneChart } from '../controls.js';
 import { when } from '../pages/common.js';
 
@@ -226,19 +226,19 @@ export function mountBottom(el, ctx) {
           return;
         }
         const edit = state.edits.find((e) => e.id === t.editId);
-        head.append(
+        ui_append(head, [
           h('span.readout.sm', h('span.u', 'trials'), h('span.v', `${t.trials.length}/${t.total}`)),
           h('span.readout.sm', h('span.u', 'front'), h('span.v', String(t.front?.length || 0))),
           edit ? key(ctx.controls.editLabel(edit, state), () => store.open(`edit:${edit.id}`), 'text') : null,
           t.status === 'running' ? key('Stop', () => ctx.tune.stop()) : null,
-          t.error ? h('span.err', t.error) : null);
+          t.error ? h('span.err', t.error) : null]);
         chart.append(tuneChart({ trials: t.trials, front: t.front, chosen: t.chosen, onPick: (i) => ctx.tune.choose(i) }));
         const front = new Set(t.front || []);
         const order = t.trials.map((_, i) => i).sort((a, b) => (front.has(b) - front.has(a)) || t.trials[a].drift - t.trials[b].drift);
         for (const i of order) {
           const tr = t.trials[i];
           body.append(h('tr', { class: [front.has(i) ? 'front' : '', i === t.chosen ? 'chosen' : ''].join(' ') },
-            h('td.n', String(i + 1)),
+            h('td.n', h('span.mk', { 'aria-label': front.has(i) ? 'front' : null }), String(i + 1)),
             h('td.params', Object.entries(tr.params || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('-') : fmt(v)}`).join('  ')),
             h('td.n', fmt(tr.refusal)),
             h('td.n', fmt(tr.drift)),

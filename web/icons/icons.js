@@ -1,6 +1,6 @@
 // 20px grid, 16px live area, 1.5px stroke, square caps, miter joins. Drawn for this project.
 const P = {
-  mark: '<path d="M3 4.75h14M3 10h10M3 15.25h6"/><path d="M15 12.5v5.5M12.25 15.25h5.5"/>',
+  mark: '<path d="M2.75 4.75h14.5v10.5H2.75z"/><path d="M5 12.5h2.5V8h2.5v3h2.5V7h2.5"/>',
   settings: '<path d="M3 5.5h14M3 10h14M3 14.5h14"/><path d="M7 3.5v4M13 8v4M9 12.5v4"/>',
   profile: '<path d="M10 3.5a3 3 0 1 1 0 6a3 3 0 1 1 0-6z"/><path d="M4 17c0-3 2.5-5 6-5s6 2 6 5"/>',
   stop: '<path d="M5.5 5.5h9v9h-9z"/>',

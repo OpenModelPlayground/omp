@@ -121,12 +121,17 @@ def test_remove_zeroes_the_write(m, directions):
     attn = m.layers[layer].self_attn.o_proj.linear
     experts = m.layers[layer].mlp.experts
     before = capture(attn, PROMPTS[:1], m)[0][0]
-    m.apply(stack(direction(layers=[2, 5])), lambda ref: directions)
+    m.apply(stack(direction(layers=[2, 5], targets=["attn", "mlp"])), lambda ref: directions)
     for module in (attn, experts):
         out = capture(module, PROMPTS[:1], m)[0].reshape(-1, m.hidden_size)
         assert out.norm() > 0
         assert ((out @ v).abs() / out.norm(dim=-1)).max() < 1e-5
     assert (before @ v).abs().max() > 1e-3
+
+
+def test_targets_default_to_attention(m, directions):
+    m.apply(stack(direction(layers=[2, 3])), lambda ref: directions)
+    assert m.touched() == [f"{LM}layers.{i}.self_attn.o_proj.linear.weight" for i in (2, 3)]
 
 
 def test_strengthen_scales_the_write(m, directions):
@@ -221,11 +226,30 @@ def test_structure_changes_visits(m):
         {"type": "structure", "experts_per_token": 5},
         {"type": "structure", "experts_per_token": 0},
         {"type": "merge", "with": "caveling-2-mini", "ratio": 0.5, "layers": [0, 18]},
+        # 16 experts, 4 per token: removing 13 leaves 3
+        {"type": "expert", "layers": [2, 3], "experts": list(range(13)), "mode": "remove"},
     ],
 )
 def test_check_rejects(m, edit):
     with pytest.raises(omp_stack.StackError):
         m.check(stack(edit))
+
+
+def test_check_counts_removed_experts_across_edits(m):
+    def remove(layers, experts):
+        return {"type": "expert", "layers": layers, "experts": experts, "mode": "remove"}
+
+    m.check(stack(remove([2, 2], list(range(12)))))
+    m.check(stack(remove([2, 2], list(range(6))), remove([3, 3], list(range(6, 12)))))
+    with pytest.raises(omp_stack.StackError):
+        m.check(stack(remove([2, 2], list(range(6))), remove([1, 2], list(range(6, 13)))))
+    # fewer experts per token at the end of the stack allow more removals
+    m.check(stack(remove([2, 2], list(range(14))), {"type": "structure", "experts_per_token": 2}))
+    # a switched-off removal does not count
+    off = {**remove([2, 2], list(range(6, 13))), "on": False}
+    s = stack(remove([2, 2], list(range(6))), off)
+    s["edit"][1]["on"] = False
+    m.check(s)
 
 
 def test_check_accepts_valid(m):

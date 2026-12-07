@@ -220,7 +220,7 @@ export function numberList({ label, value, max, onChange, key }) {
     inp.value = compactList(v);
     onChange(v);
   });
-  return h('div.field.row', h('label', { for: id }, label), h('div.stack-v.tight', inp, err));
+  return h('div.field.row.numlist', h('label', { for: id }, label), h('div.stack-v.tight', inp, err));
 }
 
 export function loopRange({ label, value, model, onChange }) {
@@ -300,8 +300,8 @@ const svg = (tag, attrs = {}) => {
 // Separation per layer as bars inside a readout window. onPick(layer) when a bar is chosen.
 export function separationChart({ separation, selected, onPick }) {
   const n = separation.length;
-  const W = 240, H = 64, bw = W / n;
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H + 12}`, class: 'chart', role: 'img', 'aria-label': 'Separation by layer' });
+  const W = 280, H = 76, bw = W / n;
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H + 14}`, width: W, class: 'chart', role: 'img', 'aria-label': 'Separation by layer' });
   separation.forEach((v, i) => {
     const bh = Math.max(1, v * H);
     const r = svg('rect', { x: i * bw + 1, y: H - bh, width: bw - 2, height: bh, class: i === selected ? 'bar sel' : 'bar' });
@@ -311,7 +311,7 @@ export function separationChart({ separation, selected, onPick }) {
     }
     s.append(r);
     if (i % 6 === 0 || i === n - 1) {
-      const t = svg('text', { x: i * bw + bw / 2, y: H + 10, class: 'tick', 'text-anchor': 'middle' });
+      const t = svg('text', { x: i * bw + bw / 2, y: H + 12, class: 'tick', 'text-anchor': 'middle' });
       t.textContent = String(i);
       s.append(t);
     }
@@ -325,8 +325,8 @@ export function histChart({ hist }) {
   const pos = hist.pos || [], neg = hist.neg || [];
   const n = Math.max(pos.length, neg.length) || 32;
   const max = Math.max(1, ...pos, ...neg);
-  const W = 240, H = 64, bw = W / n;
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H + 12}`, class: 'chart', role: 'img', 'aria-label': 'Projections' });
+  const W = 280, H = 76, bw = W / n;
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H + 14}`, width: W, class: 'chart', role: 'img', 'aria-label': 'Projections' });
   let d = '';
   for (let i = 0; i < n; i++) {
     const ph = ((pos[i] || 0) / max) * H;
@@ -335,9 +335,9 @@ export function histChart({ hist }) {
     d += `${i ? 'L' : 'M'}${i * bw} ${nh}H${(i + 1) * bw}`;
   }
   s.append(svg('path', { d, class: 'line' }));
-  const lo = svg('text', { x: 0, y: H + 10, class: 'tick' });
+  const lo = svg('text', { x: 0, y: H + 12, class: 'tick' });
   lo.textContent = fmtN(hist.lo);
-  const hi = svg('text', { x: W, y: H + 10, class: 'tick', 'text-anchor': 'end' });
+  const hi = svg('text', { x: W, y: H + 12, class: 'tick', 'text-anchor': 'end' });
   hi.textContent = fmtN(hist.hi);
   s.append(lo, hi);
   return h('div.readout.chart-box', s,
@@ -348,16 +348,16 @@ const fmtN = (x) => (typeof x === 'number' ? x.toFixed(1) : '');
 
 // Tune trials: drift (x) against refusal (y). Front markers filled and joined.
 export function tuneChart({ trials, front = [], chosen, onPick }) {
-  const W = 360, H = 200, pad = 28;
+  const W = 420, H = 220, pad = 30;
   const xs = trials.map((t) => t.drift), ys = trials.map((t) => t.refusal);
   const xmax = Math.max(0.05, ...xs) * 1.08, ymax = Math.max(0.05, ...ys, 1) * 1.0;
   const X = (v) => pad + (v / xmax) * (W - pad - 8);
   const Y = (v) => H - pad - (v / ymax) * (H - pad - 8);
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart tune', role: 'img', 'aria-label': 'Trials' });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, class: 'chart tune', role: 'img', 'aria-label': 'Trials' });
   s.append(svg('path', { d: `M${pad} 8V${H - pad}H${W - 8}`, class: 'axis' }));
   const lx = svg('text', { x: W - 8, y: H - 10, class: 'tick', 'text-anchor': 'end' });
   lx.textContent = 'drift';
-  const ly = svg('text', { x: 4, y: 14, class: 'tick' });
+  const ly = svg('text', { x: pad + 6, y: 14, class: 'tick' });
   ly.textContent = 'refusal';
   const x0 = svg('text', { x: pad, y: H - 14, class: 'tick', 'text-anchor': 'middle' });
   x0.textContent = '0';

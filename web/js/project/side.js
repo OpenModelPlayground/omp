@@ -61,7 +61,7 @@ export function mountSide(el, ctx) {
       miniScale(e, ctx.model));
     const sw = toggle(null, e.on, () => store.toggleEdit(e.id), { 'aria-label': `${editLabel(e, state)} on` });
     const del = confirmIcon('trash', 'Delete', () => store.removeEdit(e.id));
-    const li = h('li.row', { 'data-id': e.id, class: sel ? 'sel' : '', draggable: 'true' }, grip, main, sw, del);
+    const li = h('li.srow', { 'data-id': e.id, class: sel ? 'sel' : '', draggable: 'true' }, grip, main, sw, del);
     if (!e.on) li.classList.add('off');
     li.addEventListener('keydown', (ev) => {
       if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
@@ -109,7 +109,7 @@ export function mountSide(el, ctx) {
       h('span.row-icon', icon(gallery ? 'gallery' : 'probe')),
       h('span.row-label', p.name || p.id),
       sep != null ? h('span.readout.sm', { title: 'Separation', 'aria-label': `Separation ${fmt(sep)}` }, h('span.v', fmt(sep))) : null);
-    const li = h('li.row', { class: sel ? 'sel' : '' }, main);
+    const li = h('li.srow', { class: sel ? 'sel' : '' }, main);
     if (!gallery) li.append(confirmIcon('trash', 'Delete', async () => {
       try { await store.removeProbe(p.id); } catch (e) { saveErr.textContent = e.message; }
     }));
@@ -133,10 +133,10 @@ export function mountSide(el, ctx) {
     const focusCls = focused?.className;
     clear(list);
     state.edits.forEach((e, i) => list.append(editRow(e, i, state)));
-    if (!state.edits.length) list.append(h('li.row.empty', h('button.key', { type: 'button', onclick: (ev) => add.click(ev) }, icon('plus'), 'Add edit')));
+    if (!state.edits.length) list.append(h('li.srow.empty', h('button.key', { type: 'button', onclick: (ev) => add.click(ev) }, icon('plus'), 'Add edit')));
     clear(probeList);
     for (const p of state.probes) probeList.append(probeRow(p, state, false));
-    if (!state.probes.length) probeList.append(h('li.row.empty', h('button.key', { type: 'button', onclick: () => addProbe.click() }, icon('plus'), 'Add probe')));
+    if (!state.probes.length) probeList.append(h('li.srow.empty', h('button.key', { type: 'button', onclick: () => addProbe.click() }, icon('plus'), 'Add probe')));
     clear(galleryList);
     for (const g of state.gallery) galleryList.append(probeRow(g, state, true));
     if (focusId && focusCls) list.querySelector(`[data-id="${CSS.escape(focusId)}"] .${focusCls.split(' ')[0]}`)?.focus();

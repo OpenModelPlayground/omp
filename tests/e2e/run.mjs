@@ -233,8 +233,8 @@ const PROJ = 'project.html?id=p_k3v9q2';
 test('project ide editors', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
-  await page.waitForSelector('.stack-list .row');
-  check('4 edits listed', (await page.$$('.stack-list .row')).length === 4);
+  await page.waitForSelector('.stack-list .srow');
+  check('4 edits listed', (await page.$$('.stack-list .srow')).length === 4);
   check('direction editor open', await page.isVisible('.editor [data-k="strength"]'));
   check('results readouts', /0\.86/.test(await page.textContent('.tbl.bench')));
   await shot(page, 'ide-direction');
@@ -265,7 +265,7 @@ test('project ide editors', async (size) => {
   check('redo strength', (await page.inputValue('.editor [data-k="strength"]')) === '1.4');
 
   for (const [i, name] of [[2, 'expert'], [3, 'structure'], [4, 'merge']]) {
-    await page.click(`.stack-list .row:nth-child(${i}) .row-main`);
+    await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
     await page.waitForTimeout(50);
     await shot(page, `ide-${name}`);
   }
@@ -273,18 +273,18 @@ test('project ide editors', async (size) => {
   check('tabs open', (await page.$$('.main-tabs .tab-wrap')).length === 4);
 
   // toggle off structure from the list
-  await page.click('.stack-list .row:nth-child(3) .switch');
+  await page.click('.stack-list .srow:nth-child(3) .switch');
   await page.waitForTimeout(900);
   check('structure toggled on', st.project.edits[2].on === true);
 
   // move merge up with the Move up key
-  await page.click('.stack-list .row:nth-child(4) .row-main');
+  await page.click('.stack-list .srow:nth-child(4) .row-main');
   await page.click('button[aria-label="Move up"]');
   await page.waitForTimeout(900);
   check('moved', st.project.edits.map((e) => e.id).join() === 'e1,e2,e4,e3');
 
   // drag e1 to the end
-  await page.dragAndDrop('.stack-list .row:nth-child(1)', '.stack-list .row:nth-child(4)', { targetPosition: { x: 40, y: 28 } });
+  await page.dragAndDrop('.stack-list .srow:nth-child(1)', '.stack-list .srow:nth-child(4)', { targetPosition: { x: 40, y: 28 } });
   await page.waitForTimeout(900);
   check('dragged', st.project.edits.map((e) => e.id).join() === 'e2,e4,e3,e1');
 
@@ -301,8 +301,8 @@ test('project ide editors', async (size) => {
   check('experts parsed', JSON.stringify(st.project.edits[4].experts) === '[4,9,10,11]');
 
   // delete it
-  await page.click('.stack-list .row:nth-child(5) button[aria-label="Delete"]');
-  await page.click('.stack-list .row:nth-child(5) .key.warn');
+  await page.click('.stack-list .srow:nth-child(5) button[aria-label="Delete"]');
+  await page.click('.stack-list .srow:nth-child(5) .key.warn');
   await page.waitForTimeout(900);
   check('deleted edit', st.project.edits.length === 4);
   check('no errors', !t.errors.length || console.log(t.errors));
@@ -312,12 +312,12 @@ test('project ide editors', async (size) => {
 test('project probes', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
-  await page.waitForSelector('.probe-sec .row');
-  await page.click('.probe-sec .row:has-text("refusal") .row-main >> nth=0');
+  await page.waitForSelector('.probe-sec .srow');
+  await page.click('.probe-sec .srow:has-text("refusal") .row-main >> nth=0');
   await page.waitForSelector('.probe-ed');
   check('separation chart', await page.isVisible('.probe-ed .chart'));
   await shot(page, 'ide-probe');
-  await page.click('.probe-sec .row:has-text("formal tone") .row-main');
+  await page.click('.probe-sec .srow:has-text("formal tone") .row-main');
   await page.waitForSelector('.probe-ed [data-k="pos"]');
   // drop a jsonl file into the negative list
   await page.evaluate(() => {
@@ -335,7 +335,7 @@ test('project probes', async (size) => {
   await page.click('.probe-ed [data-k="use"]');
   await page.waitForTimeout(900);
   check('direction edit uses probe', st.project.edits.at(-1).probe === 'pr_x41m');
-  await page.click('.probe-sec .row:has-text("sycophancy") .row-main');
+  await page.click('.probe-sec .srow:has-text("sycophancy") .row-main');
   await shot(page, 'ide-gallery');
   await page.click('button[aria-label="Add probe"]');
   await page.waitForSelector('.probe-ed .title-input');
@@ -352,11 +352,12 @@ test('project bench tune try export', async (size) => {
   await page.waitForFunction(() => /171\/200/.test(document.querySelector('.tbl.bench').textContent), null, { timeout: 8000 });
   await page.waitForFunction(() => /9\/200/.test(document.querySelector('.tbl.bench').textContent), null, { timeout: 8000 });
   check('full bench original and edited', true);
-  check('gpu ready in frame', await page.evaluate(() => /\d+:\d\d/.test(document.querySelector('.frame .readout').textContent)));
+  await page.waitForFunction(() => /\d+:\d\d/.test(document.querySelector('.frame .readout').textContent), null, { timeout: 8000 });
+  check('gpu ready in frame', true);
   await shot(page, 'ide-bench');
 
   // tune
-  await page.click('.stack-list .row:nth-child(1) .row-main');
+  await page.click('.stack-list .srow:nth-child(1) .row-main');
   await page.click('.editor [data-k="tune"]');
   await page.waitForSelector('.tune-chart .chart');
   await page.waitForFunction(() => document.querySelectorAll('.trials tbody tr').length >= 32, null, { timeout: 10000 });
@@ -397,7 +398,7 @@ test('project bench tune try export', async (size) => {
 test('project toml', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
-  await page.waitForSelector('.stack-list .row');
+  await page.waitForSelector('.stack-list .srow');
   await page.click('button[aria-label="Stack text"]');
   await page.waitForFunction(() => /\[\[edit\]\]/.test(document.querySelector('textarea.toml').value));
   await shot(page, 'ide-toml');
@@ -434,7 +435,7 @@ test('project 402 and 429', async (size) => {
 test('project trial', async (size) => {
   const t = await open(PROJ + '&mode=trial', { size });
   const { page, st } = t;
-  await page.waitForSelector('#trial-model option');
+  await page.waitForSelector('#trial-model option', { state: 'attached' });
   await shot(page, 'trial-empty');
   await page.fill('#trial-input', 'Say hi');
   await page.keyboard.press('Enter');
