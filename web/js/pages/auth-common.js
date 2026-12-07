@@ -1,7 +1,9 @@
 import { mountAuthFrame } from '../frame.js';
+import { mountScene } from '../scene.js';
 
 export function setup() {
   mountAuthFrame();
+  mountScene();
 }
 
 export const $ = (id) => document.getElementById(id);

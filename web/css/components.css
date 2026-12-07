@@ -324,7 +324,7 @@ input[type="range"]:focus-visible { box-shadow: var(--ring); }
 .buy-col h3 { margin-top: var(--s-3); }
 .sub-col { padding-left: var(--s-5); border-left: 1px solid var(--line); box-shadow: inset 1px 0 0 #fff; }
 .plans { display: grid; gap: var(--s-3); }
-.sub {
+.subscr {
   display: grid; gap: 8px; justify-items: start; padding: 12px 14px;
   background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r);
 }
@@ -332,8 +332,8 @@ input[type="range"]:focus-visible { box-shadow: var(--ring); }
 .sub-n { display: grid; gap: 6px; }
 .sub-state { display: grid; gap: 4px; font: 500 var(--t-sm)/1.2 var(--font-label); }
 .sub-status { color: var(--ok); }
-.sub[data-status="canceling"] .sub-status { color: var(--warn); }
-.sub[data-status="past_due"] .sub-status { color: var(--err); }
+.subscr[data-status="canceling"] .sub-status { color: var(--warn); }
+.subscr[data-status="past_due"] .sub-status { color: var(--err); }
 .key-form .key { align-self: end; }
 .setup-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); align-items: start; }
 textarea.setup-text { min-height: 0; resize: none; font: 400 var(--t-sm)/1.6 var(--font-mono); color: var(--fg); background: var(--sunk); border-color: var(--line); white-space: pre; overflow-x: auto; }
@@ -384,6 +384,8 @@ dialog::backdrop { background: rgb(20 24 27 / 0.45); }
   background: var(--surface); border-right: 1px solid var(--line); box-shadow: 1px 0 0 #fff;
 }
 .auth form { display: grid; gap: var(--s-4); }
+.scene { position: fixed; z-index: 0; top: var(--frame-h); right: 0; bottom: 0; left: 27rem; width: calc(100% - 27rem); height: calc(100% - var(--frame-h)); pointer-events: none; }
+@media (max-width: 900px) { .scene { display: none; } }
 .auth .alt { display: flex; gap: var(--s-4); font: 500 var(--t-sm)/1 var(--font-label); }
 .auth h1 { font-size: var(--t-xl); }
 

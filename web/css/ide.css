@@ -150,16 +150,16 @@ h3.sub { font-size: var(--t-sm); color: var(--muted); font-weight: 500; padding:
 .glist li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); line-height: 1.4; }
 
 /* Marks: faint drawings from the product's pictures behind empty areas */
-.mark-art { --mk: color-mix(in oklch, var(--line) 70%, var(--mark-bg)); --mark-bg: var(--surface); display: block; color: var(--mk); pointer-events: none; }
+.mark-art { --mk: color-mix(in oklch, var(--line) 62%, var(--mark-bg)); --mark-bg: var(--surface); display: block; color: var(--mk); pointer-events: none; }
 .mark-art .m-line { fill: none; stroke: currentColor; stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .mark-art .m-fill { fill: var(--mark-bg); }
 .mark-art .m-slab { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .mark-art .m-on { fill: currentColor; }
-.mark-art .m-lane { fill: currentColor; }
-.main-mark { display: none; position: absolute; z-index: -1; left: 50%; bottom: 0; width: min(64%, 620px); height: auto; transform: translateX(-50%); }
+.mark-art .m-lane { fill: currentColor; stroke: var(--mark-bg); stroke-width: 1; }
+.main-mark { display: none; position: absolute; z-index: -1; left: 50%; bottom: 0; width: min(56%, 560px); height: auto; transform: translateX(-50%); }
 .main-host.is-empty .main-mark { display: block; }
 .side-mark { flex: 1 1 0; min-height: 0; container-type: size; display: flex; align-items: flex-end; justify-content: center; padding: var(--s-4) 0 var(--s-4); overflow: hidden; }
-.side-mark .mark-art { --mark-bg: var(--panel); height: 100%; max-height: 240px; width: auto; max-width: 64%; }
+.side-mark .mark-art { --mark-bg: var(--panel); height: 100%; max-height: 150px; width: auto; max-width: 78%; }
 @container (max-height: 96px) { .side-mark .mark-art { display: none; } }
 .pane { position: relative; isolation: isolate; }
 .pane-mark { display: none; position: absolute; z-index: -1; right: var(--s-6); bottom: var(--s-5); width: min(36%, 360px); height: auto; }

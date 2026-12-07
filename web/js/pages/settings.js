@@ -167,7 +167,7 @@ function renderPlans(list, sub) {
     const p = list.find((x) => x.id === sub.plan) || { id: sub.plan, name: sub.plan };
     const manage = buyKey(h('button.key', { type: 'button', 'data-k': 'portal' }, 'Manage'), () => api.portal());
     const state = sub.status || 'active';
-    plans.append(h('div.sub', { 'data-status': state },
+    plans.append(h('div.subscr', { 'data-status': state },
       h('span.sub-name', p.name || p.id),
       p.credits != null ? h('span.sub-n', h('span.pack-n', fmt(p.credits)), h('span.pack-u', `credits / ${per(p.interval)}`)) : null,
       h('span.sub-state',

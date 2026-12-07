@@ -14,33 +14,33 @@ const bell = (x, c, w) => Math.exp(-((x - c) ** 2) / (2 * w * w));
 
 // Two humps per layer, stacked as a ridgeline; they part where an edit acts.
 function ridge(svg) {
-  const W = 520, rows = 18, pitch = 15, H = 64 + rows * pitch, lift = 46;
+  const W = 520, rows = 14, pitch = 15, lift = 44, top = lift * 1.15 + 4, H = top + rows * pitch + 2;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   for (let r = 0; r < rows; r++) {
-    const y = 56 + r * pitch;
-    const sep = 0.15 + 0.85 * tent(r, 4, 15, 10);
-    const c0 = 210 - sep * 30, c1 = 210 + sep * 90;
+    const y = top + r * pitch;
+    const sep = 0.1 + 0.9 * tent(r, 3, 12, 8);
+    const c0 = 214 - sep * 30, c1 = 214 + sep * 150;
     let d = `M0 ${y}`;
-    for (let x = 0; x <= W; x += 6) d += `L${x} ${f(y - lift * (0.9 * bell(x, c0, 34) + 0.75 * bell(x, c1, 30 + r)))}`;
+    for (let x = 0; x <= W; x += 4) d += `L${x} ${f(y - lift * Math.max(bell(x, c0, 30), 0.85 * bell(x, c1, 28)))}`;
     svg.append(s('path', { d: d + `L${W} ${y + pitch}L0 ${y + pitch}Z`, class: 'm-fill' }));
     svg.append(s('path', { d, class: 'm-line' }));
   }
 }
 
-// The layers as a column of slabs with edits as lanes running down them.
+// The layer axis laid across, with edits as lanes along it whose width follows their weight.
 function lanes(svg) {
-  const W = 168, pitch = 11, H = 24 + N * pitch + 3 * 6;
+  const cw = 12, W = N * cw + 3 * 6, H = 132;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const yOf = (l) => 12 + l * pitch + Math.floor(l / 6) * 6;
-  for (let l = 0; l < N; l++) svg.append(s('rect', { x: 8, y: yOf(l), width: W - 16, height: pitch - 4, class: 'm-slab' }));
-  for (const [x, lo, hi, pk] of [[44, 8, 14, 11], [92, 0, 23, 12], [132, 12, 12, 12]]) {
-    let left = '', right = '';
+  const xOf = (l) => l * cw + Math.floor(l / 6) * 6;
+  for (let l = 0; l < N; l++) svg.append(s('rect', { x: xOf(l) + 0.5, y: 0.5, width: cw - 4, height: H - 1, class: 'm-slab' }));
+  for (const [y, lo, hi, pk] of [[34, 8, 14, 11], [72, 0, 23, 12], [104, 12, 12, 12]]) {
+    let top = '', bot = '';
     for (let l = lo; l <= hi; l++) {
-      const w = 4 + 10 * tent(l, lo, hi, pk);
-      left += `${left ? 'L' : 'M'}${f(x - w)} ${yOf(l)}L${f(x - w)} ${yOf(l) + pitch - 4}`;
-      right = `L${f(x + w)} ${yOf(l) + pitch - 4}L${f(x + w)} ${yOf(l)}` + right;
+      const w = 3 + 9 * tent(l, lo, hi, pk);
+      top += `${top ? 'L' : 'M'}${xOf(l)} ${f(y - w)}L${xOf(l) + cw - 4} ${f(y - w)}`;
+      bot = `L${xOf(l) + cw - 4} ${f(y + w)}L${xOf(l)} ${f(y + w)}` + bot;
     }
-    svg.append(s('path', { d: left + right + 'Z', class: 'm-lane' }));
+    svg.append(s('path', { d: top + bot + 'Z', class: 'm-lane' }));
   }
 }
 
