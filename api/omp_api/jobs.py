@@ -93,8 +93,12 @@ def check_input(pid, project, kind, data, strict=True):
     data = dict(check(INPUTS[kind], data))
     if "messages" in data and sum(len(m["content"]) for m in data["messages"]) > MAX_MESSAGE_CHARS:
         raise ApiError(400, "messages: too long")
-    if "probe_id" in data and not db.get(f"PROJECT#{pid}", f"PROBE#{data['probe_id']}"):
-        raise ApiError(400, "probe_id: no such probe")
+    if "probe_id" in data:
+        probe = db.get(f"PROJECT#{pid}", f"PROBE#{data['probe_id']}")
+        if not probe:
+            raise ApiError(400, "probe_id: no such probe")
+        if not probe.get("positive") or not probe.get("negative"):
+            raise ApiError(400, "probe needs positive and negative prompts")
     if data.get("stack", "") == "":
         if kind in ("tune", "export"):
             raise ApiError(400, "stack: must not be empty")

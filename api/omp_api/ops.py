@@ -135,10 +135,11 @@ def project_view(item):
     pid = item["SK"].removeprefix("PROJECT#")
     doc, fp = jobs.stack_info(pid, item["model"], item["stack"], strict=False)
     out = {k: item[k] for k in ("name", "model", "stack", "created", "updated")}
-    return {"id": pid} | out | {"edits": doc["edit"], "fp": fp}
+    base_fp = omp_stack.fingerprint(omp_stack.parse(omp_stack.empty(item["model"])))
+    return {"id": pid} | out | {"edits": doc["edit"], "fp": fp, "base_fp": base_fp}
 
 
-def create_project(user, name, model):
+def create_project(user, name, model="inkling-2-mini"):
     if len(db.query(f"USER#{user['uid']}", "PROJECT#")) >= 100:
         raise ApiError(400, "too many projects")
     pid, t = new_id("p_"), now()
@@ -361,6 +362,12 @@ def get_lease(user):
     return {"lease": leases.summary(leases.current(user["uid"]))}
 
 
+def start_lease(user):
+    if auth.profile(user).get("credits", 0) <= 0:
+        raise ApiError(402, "out of credits")
+    return {"lease": leases.summary(leases.acquire(user["uid"]))}
+
+
 def stop_lease(user):
     return {"lease": leases.summary(leases.stop(user["uid"]))}
 
@@ -400,7 +407,7 @@ def list_gallery(user):
     return {"gallery": jobs.GALLERY}
 
 
-PROMPTS = strings(MAX_PROMPTS, MAX_PROMPT_CHARS)
+PROMPTS = strings(MAX_PROMPTS, MAX_PROMPT_CHARS, min_items=0)
 PROBE = obj(
     {"name": NAME, "positive": PROMPTS, "negative": PROMPTS}, ["name", "positive", "negative"]
 )
@@ -429,9 +436,9 @@ OPS = [
         create_project,
         obj(
             {"name": NAME, "model": {"type": "string", "enum": list(omp_stack.MODELS)}},
-            ["name", "model"],
+            ["name"],
         ),
-        "Create a project with an empty stack.",
+        "Create a project with an empty stack (model defaults to inkling-2-mini).",
         status=201,
     ),
     Op(
@@ -576,6 +583,7 @@ OPS = [
         "Download links for an export, valid for 15 minutes.",
     ),
     Op("get_lease", "GET", "/v1/lease", get_lease, obj(), "Read the GPU lease."),
+    Op("start_lease", "POST", "/v1/lease", start_lease, obj(), "Start the GPU (or return it)."),
     Op("stop_lease", "DELETE", "/v1/lease", stop_lease, obj(), "Stop the GPU."),
     Op("list_keys", "GET", "/v1/keys", list_keys, obj(), "List API keys.", mcp=False),
     Op(

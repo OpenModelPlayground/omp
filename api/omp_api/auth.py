@@ -63,6 +63,7 @@ def from_token(headers):
     if not attrs.get("sub") or attrs["sub"] != c.get("sub"):
         raise UNAUTHORIZED
     user = {"uid": attrs["sub"], "username": r["Username"], "email": attrs.get("email", "")}
+    user["name"] = attrs.get("name", "")
     if len(_tokens) > 2000:
         _tokens.clear()
     _tokens[digest] = (min(time.time() + CACHE_S, c["exp"]), user)
@@ -110,7 +111,8 @@ def profile(user):
     if found:
         return found
     grant = env_int("OMP_SIGNUP_CREDITS", 600)
-    item = {"PK": f"USER#{uid}", "SK": "PROFILE", "name": "", "email": user.get("email", "")}
+    item = {"PK": f"USER#{uid}", "SK": "PROFILE", "name": user.get("name", "")}
+    item |= {"email": user.get("email", "")}
     item |= {"credits": grant, "idle_timeout_s": 300, "created": now()}
     db.transact(
         [db.tx_put(item, "attribute_not_exists(PK)"), ledger_put(uid, "grant", grant, "signup")]

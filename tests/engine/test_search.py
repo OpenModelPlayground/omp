@@ -33,7 +33,7 @@ def test_tune_both_methods(m, directions, capsys):
     m.apply(s, lambda r: directions)
     before = {n: m.tensors[n].clone() for n in m.touched()}
     out = {}
-    for method, n in (("sweep", 8), ("tpe", 11)):
+    for method, n in (("sweep", 12), ("tpe", 12)):
         seen = []
         r = search.tune(m, s, "e0", lambda ref: directions, base, method, n, seen.append, seed=1)
         assert len(r["trials"]) == n and len(seen) == n and r["front"]

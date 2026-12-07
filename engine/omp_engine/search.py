@@ -9,13 +9,14 @@ from . import bench
 
 
 def _sampler(method: str, trials: int, seed: int | None):
-    if method == "sweep":
-        return optuna.samplers.QMCSampler(qmc_type="sobol", scramble=True, seed=seed)
-    if method == "tpe":
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", optuna.exceptions.ExperimentalWarning)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", optuna.exceptions.ExperimentalWarning)
+        if method == "sweep":
+            return optuna.samplers.QMCSampler(qmc_type="sobol", scramble=True, seed=seed)
+        if method == "tpe":
+            startup = max(10, trials // 4)
             return optuna.samplers.TPESampler(
-                multivariate=True, n_startup_trials=max(10, trials // 4), seed=seed
+                multivariate=True, n_startup_trials=startup, seed=seed
             )
     raise ValueError("method must be tpe or sweep")
 
