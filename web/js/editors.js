@@ -1,12 +1,11 @@
-// Editors for edits and probes, the tune action and the try-it area.
-// Built from the primitives in controls.js; every variant can reuse them.
-import { h, icon, toggle, seg, key, busy, fmt, clear, menu, confirmIcon } from './ui.js';
+// Editors for edits, probes and benchmarks, and the tune action.
+import { h, icon, toggle, seg, key, busy, fmt, clear, menu } from './ui.js';
 import { MODELS } from './models.js';
 import { parseRef, refOf } from './store.js';
 import * as C from './controls.js';
 import * as I from './instruments.js';
 import { TIERS } from './store.js';
-import { keyOf, benchGroup, benchHead, runKey } from './project/results.js';
+import { keyOf, benchGroup, benchHead } from './project/results.js';
 
 const TITLES = { direction: 'Direction', expert: 'Experts', structure: 'Structure', merge: 'Merge' };
 const MODE = { remove: 'Remove', strengthen: 'Strengthen', link: 'Link', boost: 'Boost', mute: 'Mute' };
@@ -192,7 +191,7 @@ export function probeResults(p) {
   let layer = sep.indexOf(Math.max(...sep));
   const histSlot = h('div');
   const sepSlot = h('div');
-  const layerOut = h('span.readout.sm', h('span.u', 'layer'), h('span.v', String(layer)), h('span.u', 'sep'), h('span.v', fmt(sep[layer])));
+  const layerOut = h('span.readout.sm', h('span.u', 'layer'), h('span.v', String(layer)), h('span.u', 'separation'), h('span.v', { title: 'Separation, 0 to 1' }, fmt(sep[layer])));
   const pick = (i) => {
     layer = i;
     layerOut.children[1].textContent = String(i);
@@ -222,11 +221,13 @@ export function probeResults(p) {
   return h('div.probe-res', h('div.keys', h('h3', 'Separation'), layerOut), h('div.charts', sepSlot, histSlot));
 }
 
+// Gallery probes come as their prompts only; separation shows if a result is known.
 export function galleryView(ctx, g) {
+  const list = (label, items) => h('div.glist', h('h3', label), h('ul', ...(items || []).map((t) => h('li', t))));
   return h('section.editor', { 'aria-label': 'Gallery probe' },
     h('header.ed-head', h('span.ed-icon', icon('gallery')), h('h2', g.name), h('span.grow'),
       h('button.key.primary', { type: 'button', 'data-k': 'use', onclick: () => ctx.store.addEdit('direction', { probe: g.id }) }, icon('direction'), 'Add edit')),
-    h('div.ed-body', probeResults(g)));
+    h('div.ed-body', h('div.prompt-cols', list('Positive', g.positive), list('Negative', g.negative)), probeResults(g)));
 }
 
 /* ---------- benchmarks ---------- */
@@ -272,69 +273,6 @@ export function benchEditor(ctx, b) {
     bodyEl = h('div.ed-body.bench-body', items, results);
   }
   return h('section.editor.bench-ed', { 'aria-label': 'Benchmark' }, head, bodyEl);
-}
-
-/* ---------- try it ---------- */
-
-export function tryIt(ctx) {
-  const prompt = h('textarea', { rows: 2, 'aria-label': 'Prompt', spellcheck: true, 'data-k': 'try' });
-  const run = key('Try', null, '', { type: 'submit' });
-  const orig = h('div.reply');
-  const edit = h('div.reply');
-  const err = h('span.err', { role: 'alert' });
-  let job = null;
-  const form = h('form.try', {
-    onsubmit: (ev) => {
-      ev.preventDefault();
-      if (job) { job.cancel(); return; }
-      const text = prompt.value.trim();
-      if (!text) { prompt.focus(); return; }
-      go(text);
-    },
-  },
-  h('div.try-in', prompt, run),
-  err,
-  h('div.try-out',
-    h('div.col', h('h3', 'Original'), orig),
-    h('div.col', h('h3', 'Edited'), edit)));
-  prompt.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); }
-  });
-
-  async function go(text) {
-    err.textContent = '';
-    clear(orig); clear(edit);
-    run.setAttribute('aria-busy', 'true');
-    run.textContent = 'Stop';
-    try {
-      const toml = await ctx.store.flush();
-      job = await ctx.jobs.start('chat', { messages: [{ role: 'user', content: text }], toml, compare: true, max_tokens: 256 }, {
-        onProgress: (s) => {
-          const p = s.progress || {};
-          if (p.original != null) orig.textContent = p.original;
-          if (p.edited != null) edit.textContent = p.edited;
-          else if (p.text != null) edit.textContent = p.text;
-        },
-      });
-      const r = await job.promise;
-      orig.textContent = r.original ?? '';
-      clear(edit);
-      if (Array.isArray(r.tokens) && r.tokens.length) {
-        const max = Math.max(1e-6, ...r.tokens.map((t) => Math.abs(t.shift || 0)));
-        for (const t of r.tokens) {
-          const a = Math.round((Math.abs(t.shift || 0) / max) * 100);
-          edit.append(a > 8 ? h('span.shift', { style: { '--a': a + '%' } }, t.text) : t.text);
-        }
-      } else edit.textContent = r.edited ?? r.text ?? '';
-    } catch (e) {
-      if (!e.cancelled) err.textContent = e.message;
-    } finally {
-      job = null;
-      run.removeAttribute('aria-busy');
-      run.textContent = 'Try';
-    }
-  }
-  return form;
 }
 
 /* ---------- editor host ---------- */

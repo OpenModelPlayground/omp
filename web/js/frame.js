@@ -8,7 +8,7 @@ export const status = { me: null, lease: null };
 
 export { leaseState };
 
-// Render the bezel frame. opts: {crumbs: [{label, href, onRename}], middle: Element, current: 'settings'|'profile'|'home'}
+// Render the bezel frame. opts: {crumbs: [{label, href, onRename}], middle: Element, current: 'settings'|'home'}
 // A crumb with onRename(name) -> Promise is renamed in place.
 export function mountFrame(opts = {}) {
   api.requireAuth();
@@ -31,8 +31,7 @@ export function mountFrame(opts = {}) {
     h('div.cluster', rt.el),
     h('span.sep', { 'aria-hidden': 'true' }),
     h('nav.cluster', { 'aria-label': 'Account' },
-      linkIcon('settings', 'Settings', 'settings.html', opts.current === 'settings' ? { 'aria-current': 'page' } : {}),
-      linkIcon('profile', 'Profile', 'profile.html', opts.current === 'profile' ? { 'aria-current': 'page' } : {})),
+      linkIcon('settings', 'Settings', 'settings.html', opts.current === 'settings' ? { 'aria-current': 'page' } : {})),
   );
   document.body.prepend(bar);
 

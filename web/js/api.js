@@ -231,7 +231,10 @@ export const deleteKey = (kid) => call('DELETE', `/v1/keys/${e(kid)}`);
 
 export const getCredits = () => call('GET', '/v1/credits');
 export const checkout = (pack) => call('POST', '/v1/credits/checkout', { pack });
+export const subscribe = (plan) => call('POST', '/v1/credits/checkout', { plan });
+export const portal = () => call('POST', '/v1/credits/portal');
 
 export const getGallery = () => call('GET', '/v1/gallery');
 
 export const serveUrl = (pid, xid) => `${cfg().api}/serve/${e(pid)}/${e(xid)}/chat/completions`;
+export const mcpUrl = () => new URL(`${cfg().api}/mcp`, location.href).href;

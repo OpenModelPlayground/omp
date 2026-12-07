@@ -42,5 +42,15 @@
    "ref": "signup",
    "created": 1796115600
   }
- ]
+ ],
+ "plans": [
+  {
+   "id": "monthly",
+   "name": "Monthly",
+   "credits": 18000,
+   "price_cents": 1500,
+   "interval": "month"
+  }
+ ],
+ "subscription": null
 }

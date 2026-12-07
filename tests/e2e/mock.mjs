@@ -36,6 +36,7 @@ export function createBackend(opts = {}) {
     jobDelay: opts.jobDelay ?? 2,
   };
   st.project.toml = toml(st.project.model, st.project.edits);
+  if (opts.subscription) st.credits.subscription = opts.subscription;
   return st;
 }
 
@@ -283,7 +284,8 @@ export async function install(page, st) {
     }
     if ((r = p.match(/^\/v1\/keys\/(.+)$/))) { st.keys = st.keys.filter((k) => k.kid !== r[1]); return json({ deleted: true }); }
     if (p === '/v1/credits') return json(st.credits);
-    if (p === '/v1/credits/checkout') return json({ url: 'https://checkout.stripe.example/c/pay/cs_test_' + body.pack });
+    if (p === '/v1/credits/checkout') return json({ url: 'https://checkout.stripe.example/c/pay/cs_test_' + (body.plan ? 'sub_' + body.plan : body.pack) });
+    if (p === '/v1/credits/portal') return json({ url: 'https://billing.stripe.example/p/session/test_portal' });
     if (p === '/v1/gallery') return json(st.gallery);
     return err(404, 'Not found');
   });
