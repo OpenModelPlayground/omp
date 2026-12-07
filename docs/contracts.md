@@ -5,6 +5,7 @@ Every part of the project is built against this file. Change it here first.
 ## Layout
 
 ```
+shared/omp_stack/    stack file: parse, validate, dump, fingerprint (stdlib only; used by all Python parts)
 engine/omp_engine/   model edits on transformers (torch); no AWS code
 worker/omp_worker/   GPU process: polls jobs, runs the engine, bills the lease
 api/omp_api/         one Lambda: REST, Stripe webhook, MCP, serve endpoint (stdlib + boto3 only)
@@ -14,7 +15,7 @@ scripts/             local dev and test helpers
 tests/{engine,worker,api,e2e}/
 ```
 
-Python 3.12. One virtualenv at `.venv`. `pytest` runs with `engine`, `worker`, `api` on the path.
+Python 3.12. One virtualenv at `.venv`. `pytest` runs with `shared`, `engine`, `worker`, `api` on the path.
 
 ## Models
 
@@ -79,13 +80,14 @@ Edits apply in file order to the untouched base weights. Edits with `on = false`
 ## Engine API
 
 ```python
-from omp_engine import Model, Stack, probe, bench, search, export, chat
+import omp_stack
+from omp_engine import Model, probe, bench, search, export, chat
 
 m = Model.load("inkling-2-mini", device="cpu", dtype=None)   # dtype None: bf16 on GPU, f32 on CPU
 m.num_layers; m.hidden_size; m.num_experts; m.loop            # loop = (start, end, passes)
 
-stack = Stack.parse(toml_text); stack.dump(); stack.fingerprint(probe_fps: dict[str, str])
-stack.validate(m)                                             # raises StackError with a short message
+stack = omp_stack.parse(toml_text)    # a plain dict: {"version", "model", "edit": [...]}
+m.check(stack)                        # raises omp_stack.StackError if layers, experts or loop values do not fit this model
 
 m.apply(stack, directions)      # directions: Callable[[probe_ref], Tensor[L, H]]; restores base first
 m.reset()                       # back to base weights and base structure
@@ -168,7 +170,7 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 | `tune` | `stack`, `edit_id`, `method`, `trials` | `{trials, front}`; `progress.trials` while running |
 | `export` | `stack`, `name` | writes S3; creates the `EXPORT` item; `{export_id}` |
 
-`stack` in a job input is the TOML text, so a job never depends on later edits to the project.
+`stack` in a job input is the TOML text, so a job never depends on later edits to the project. The browser never parses TOML: it works with `edits` and lets the API convert.
 
 ## HTTP API
 
@@ -180,7 +182,7 @@ JSON in and out. Errors are `{"error": "short message"}` with a 4xx or 5xx statu
 | `PATCH /v1/me` | `name`, `idle_timeout_s` |
 | `DELETE /v1/me` | deletes the account and its data |
 | `GET, POST /v1/projects` | list, create (`name`, `model`) |
-| `GET, PATCH, DELETE /v1/projects/{pid}` | read, update (`name`, `stack`), delete |
+| `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `stack` as TOML text, `edits` as the parsed list, and `fp`), update (`name`, and either `stack` or `edits`), delete |
 | `GET, POST /v1/projects/{pid}/probes` | list, create (`name`, `positive`, `negative`) |
 | `PUT, DELETE /v1/projects/{pid}/probes/{id}` | replace, delete |
 | `GET, POST /v1/projects/{pid}/benches` | list, create |

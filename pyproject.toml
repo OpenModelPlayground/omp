@@ -20,7 +20,7 @@ worker = ["boto3"]
 dev = ["pytest", "ruff", "boto3"]
 
 [tool.pytest.ini_options]
-pythonpath = ["engine", "worker", "api"]
+pythonpath = ["shared", "engine", "worker", "api"]
 testpaths = ["tests"]
 
 [tool.ruff]
