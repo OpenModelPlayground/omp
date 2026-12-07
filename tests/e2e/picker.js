@@ -31,15 +31,6 @@
   const clear = el('button', { textContent: 'Clear' });
   const list = el('ol');
   const bar = el('div', { className: 'bar' }, pick, copy, clear);
-  if (page === 'index.html') {
-    let cur = 'plain';
-    try { cur = localStorage.getItem('omp.panel') || 'plain'; } catch {}
-    for (const v of ['c', 'b', 'a', 'plain']) {
-      const b = el('button', { textContent: v === 'plain' ? 'Plain' : v.toUpperCase(), className: v === cur ? 'on' : '' });
-      b.onclick = () => { try { localStorage.setItem('omp.panel', v); } catch {} location.reload(); };
-      bar.prepend(b);
-    }
-  }
   root.append(bar, list);
 
   function describe(t) {

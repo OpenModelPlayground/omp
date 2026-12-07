@@ -1,17 +1,21 @@
 import * as api from '../api.js';
 import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, busy, fmt, clear, listOf } from '../ui.js';
 import { benchGroup, benchHead, runKey } from './results.js';
+import { mountEvals } from './evals.js';
 import { tuneChart } from '../controls.js';
+import { editLabel } from '../editors.js';
 import { when } from '../pages/common.js';
+import { markArt } from '../marks.js';
 
 export { normResults } from './results.js';
 
 export function mountBottom(el, ctx) {
   const { store, pid } = ctx;
-  const tabs = [['bench', 'Benchmarks', 'bench'], ['tune', 'Tune', 'tune'], ['exports', 'Exports', 'export']];
+  const tabs = [['bench', 'Benchmarks', 'bench'], ['evals', 'Evals', 'chat'], ['tune', 'Tune', 'tune'], ['exports', 'Exports', 'export']];
   const strip = h('div.tabs.bottom-tabs', { role: 'tablist', 'aria-label': 'Results' });
   const panes = {};
-  let current = localStorage.getItem('omp.bottom') || 'bench';
+  let current = localStorage.getItem('omp.bottom');
+  if (!tabs.some((t) => t[0] === current)) current = 'bench';
   for (const [id, label, ic] of tabs) {
     const t = h('button.tab', { type: 'button', role: 'tab', id: `bt-${id}`, 'aria-controls': `bp-${id}`, onclick: () => show(id) }, icon(ic), label);
     t.addEventListener('keydown', (e) => {
@@ -23,7 +27,7 @@ export function mountBottom(el, ctx) {
       }
     });
     strip.append(t);
-    panes[id] = h('div.pane', { role: 'tabpanel', id: `bp-${id}`, 'aria-labelledby': `bt-${id}`, tabIndex: -1 });
+    panes[id] = h('div.pane', { role: 'tabpanel', id: `bp-${id}`, 'aria-labelledby': `bt-${id}`, tabIndex: -1 }, markArt('strip', 'pane-mark'));
   }
   el.append(strip, ...Object.values(panes));
 
@@ -37,9 +41,11 @@ export function mountBottom(el, ctx) {
       panes[t].hidden = !on;
     }
     if (id === 'exports') exp.load();
+    evals.show(id === 'evals');
   }
 
   const bench = benchPane(panes.bench, ctx);
+  const evals = mountEvals(panes.evals, ctx);
   const tune = tunePane(panes.tune, ctx);
   const exp = exportPane(panes.exports, ctx);
   show(current);
@@ -48,6 +54,7 @@ export function mountBottom(el, ctx) {
     show,
     update(state) {
       bench.update(state);
+      evals.update(state);
       tune.update(state);
     },
   };
@@ -101,6 +108,7 @@ export function mountBottom(el, ctx) {
         clear(head); clear(chart); clear(body); clear(empty);
         const has = t && (t.trials?.length || t.status === 'running');
         pane.querySelector('.tune-wrap').hidden = !has;
+        pane.classList.toggle('is-empty', !t);
         if (!t) {
           const dirs = state.edits.filter((e) => e.type === 'direction');
           if (dirs.length) empty.append(key('Open edit', () => store.open(`edit:${dirs[0].id}`)));
@@ -110,7 +118,7 @@ export function mountBottom(el, ctx) {
         ui_append(head, [
           h('span.readout.sm', h('span.u', 'trials'), h('span.v', `${t.trials.length}/${t.total}`)),
           h('span.readout.sm', h('span.u', 'front'), h('span.v', String(t.front?.length || 0))),
-          edit ? key(ctx.controls.editLabel(edit, state), () => store.open(`edit:${edit.id}`), 'text') : null,
+          edit ? key(editLabel(edit, state), () => store.open(`edit:${edit.id}`), 'text') : null,
           t.status === 'running' ? key('Stop', () => ctx.tune.stop()) : null,
           t.error ? h('span.err', t.error) : null]);
         chart.append(tuneChart({ trials: t.trials, front: t.front, chosen: t.chosen, onPick: (i) => ctx.tune.choose(i) }));
@@ -160,6 +168,7 @@ export function mountBottom(el, ctx) {
         ctx.store.set({ exports: list });
         clear(body);
         for (const x of list) body.append(row(x));
+        pane.classList.toggle('is-empty', !list.length);
       } catch (e) { err.textContent = e.message; }
     }
 

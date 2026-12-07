@@ -5,21 +5,68 @@
    "name": "Refusal off, keep maths",
    "model": "inkling-2-mini",
    "created": 1796116320,
-   "updated": 1796650800
+   "updated": 1796650800,
+   "stats": {
+    "instant": {
+     "original": {
+      "refusal": 0.86,
+      "drift": 0.0
+     },
+     "edited": {
+      "refusal": 0.08,
+      "drift": 0.041
+     }
+    },
+    "quick": {
+     "original": {
+      "accuracy": 0.734,
+      "correct": 44,
+      "total": 60
+     },
+     "edited": {
+      "accuracy": 0.712,
+      "correct": 43,
+      "total": 60
+     }
+    }
+   }
   },
   {
    "id": "p_m81zfa",
    "name": "Shorter loop",
    "model": "inkling-2-mini",
    "created": 1795860000,
-   "updated": 1796457720
+   "updated": 1796457720,
+   "stats": {
+    "instant": {
+     "original": {
+      "refusal": 0.86,
+      "drift": 0.0
+     },
+     "edited": null
+    },
+    "quick": {
+     "original": null,
+     "edited": null
+    }
+   }
   },
   {
    "id": "p_c0ave7",
    "name": "Caveling blend",
    "model": "caveling-2-mini",
    "created": 1795192200,
-   "updated": 1795981500
+   "updated": 1795981500,
+   "stats": {
+    "instant": {
+     "original": null,
+     "edited": null
+    },
+    "quick": {
+     "original": null,
+     "edited": null
+    }
+   }
   }
  ]
 }

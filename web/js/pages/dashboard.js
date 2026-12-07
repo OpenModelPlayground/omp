@@ -1,7 +1,8 @@
 import * as api from '../api.js';
 import { mountFrame } from '../frame.js';
 import { MODELS } from '../models.js';
-import { h, icon, confirmIcon, listOf } from '../ui.js';
+import { h, confirmIcon, listOf } from '../ui.js';
+import { measures } from '../project/results.js';
 import { when } from './common.js';
 
 const DEFAULT_MODEL = 'inkling-2-mini';
@@ -13,10 +14,7 @@ const name = h('input', { id: 'new-name', placeholder: 'Untitled', autocomplete:
 const create = h('button.key.primary', { type: 'submit' }, 'Create');
 const err = h('p.err', { role: 'alert' });
 const createCard = h('li.pcard.pcard-new',
-  h('form.pnew', { onsubmit: onCreate, 'aria-label': 'New project' },
-    h('label.pnew-plus', { for: 'new-name', title: 'New project' }, icon('plus')),
-    name,
-    create));
+  h('form.pnew', { onsubmit: onCreate, 'aria-label': 'New project' }, name, create));
 const grid = h('ul.pgrid', { 'aria-label': 'Projects' }, createCard);
 
 main.append(h('h1', 'Projects'), grid, err);
@@ -42,8 +40,27 @@ function card(p) {
   return h('li.pcard', { 'data-id': p.id },
     h('a.pcard-link', { href }, h('span.pcard-name', p.name || p.id)),
     h('span.pcard-model', MODELS[p.model]?.name || p.model || ''),
+    stats(p.stats),
     h('span.pcard-when', when(p.updated ?? p.created)),
     del);
+}
+
+// Refusals (instant) and accuracy (quick), original then edited, drawn like the results table.
+function stats(s) {
+  const rows = [['instant', 'refusal'], ['quick', 'accuracy']].flatMap(([tier, k]) => {
+    const r = s?.[tier];
+    if (!r?.original && !r?.edited) return [];
+    return measures(tier, null, r.original, r.edited).filter((m) => m.key === k);
+  });
+  if (!rows.length) return null;
+  const cell = (m, side, label) => h('span.ps-cell', { role: 'cell', class: side, title: `${label} ${m[side].text}`, 'aria-label': `${label} ${m[side].text}` },
+    h('span.ps-num', m[side].text),
+    h('span.ps-track', { 'aria-hidden': 'true' }, h('span.ps-fill', { style: { transform: `scaleX(${m[side].v == null ? 0 : Math.max(0, Math.min(1, m[side].v / m.max))})` } })));
+  return h('div.pstats', { role: 'table', 'aria-label': 'Benchmarks' },
+    ...rows.map((m) => h('div.ps-row', { role: 'row', 'data-m': m.key },
+      h('span.ps-name', { role: 'rowheader' }, m.name),
+      cell(m, 'orig', 'Original'),
+      cell(m, 'edit', 'Edited'))));
 }
 
 async function onCreate(ev) {

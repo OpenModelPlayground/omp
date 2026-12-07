@@ -1,8 +1,6 @@
 import * as api from './api.js';
 
 const POLL_MS = 1000;
-const listeners = new Set();
-const running = new Map();
 
 // Start a job and poll it. Returns {id, kind, promise, cancel(), state}.
 // onProgress(state) is called on every poll; state = {status, progress, result, error}.
@@ -21,42 +19,35 @@ export async function start(pid, kind, input, { onProgress } = {}) {
   }
   const id = r.job_id;
   const job = { id, kind, state: { status: r.status || 'queued', progress: r.progress || null }, cancelled: false };
-  running.set(id, job);
-  emit();
   window.dispatchEvent(new CustomEvent('omp:job', { detail: { id, kind } }));
 
+  const cancelled = () => Object.assign(new Error('Cancelled'), { cancelled: true });
   job.promise = new Promise((resolve, reject) => {
+    job.reject = reject;
     let fails = 0;
     const tick = async () => {
-      if (job.cancelled) return finish(reject, Object.assign(new Error('Cancelled'), { cancelled: true }));
+      if (job.cancelled) return reject(cancelled());
       try {
         const s = await api.getJob(id);
         fails = 0;
         job.state = s;
         onProgress?.(s);
-        emit();
-        if (s.status === 'done') return finish(resolve, s.result);
-        if (s.status === 'error' || s.status === 'cancelled') return finish(reject, new api.ApiError(500, s.error || 'Job failed'));
+        if (s.status === 'done') return resolve(s.result);
+        if (s.status === 'error' || s.status === 'cancelled') return reject(new api.ApiError(500, s.error || 'Job failed'));
       } catch (e) {
-        if (++fails > 5) return finish(reject, e);
+        if (++fails > 5) return reject(e);
       }
       job.timer = setTimeout(tick, POLL_MS);
     };
     job.timer = setTimeout(tick, Math.min(POLL_MS, 400));
   });
-
-  function finish(fn, v) {
-    running.delete(id);
-    emit();
-    fn(v);
-  }
+  job.promise.catch(() => {}); // a cancelled job nobody waits on is not an error
 
   job.cancel = async () => {
     job.cancelled = true;
     clearTimeout(job.timer);
+    job.reject(cancelled());
     try { await api.cancelJob(id); } catch { /* already finished */ }
-    running.delete(id);
-    emit();
   };
   return job;
 }
@@ -65,19 +56,6 @@ export async function start(pid, kind, input, { onProgress } = {}) {
 export async function run(pid, kind, input, opts) {
   const job = await start(pid, kind, input, opts);
   return job.promise;
-}
-
-export function active() {
-  return [...running.values()];
-}
-
-export function subscribe(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-function emit() {
-  for (const fn of listeners) fn(active());
 }
 
 export function notice(kind) {

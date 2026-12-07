@@ -1,16 +1,15 @@
-import * as api from '../api.js';
 import * as jobs from '../jobs.js';
 import * as ui from '../ui.js';
-import * as C from '../controls.js';
 import * as E from '../editors.js';
-import { mountFrame, onStatus, status } from '../frame.js';
-import { MODELS, modelFacts, loopBounds } from '../models.js';
+import { mountFrame, onStatus } from '../frame.js';
+import { modelFacts } from '../models.js';
 import { createStore, parseRef, refOf } from '../store.js';
 import { mountSide } from '../project/side.js';
 import { mountBottom } from '../project/bottom.js';
 import { mountTrial } from '../project/trial.js';
 import { mountToml } from '../project/toml.js';
 import { createResults } from '../project/results.js';
+import { markArt } from '../marks.js';
 
 const { h, icon, iconKey, seg, clear } = ui;
 
@@ -18,7 +17,6 @@ const q = new URLSearchParams(location.search);
 const pid = q.get('id');
 if (!pid) location.replace('index.html');
 let mode = q.get('mode') === 'trial' ? 'trial' : 'ide';
-const panelName = ['a', 'b', 'c'].includes(q.get('panel')) ? q.get('panel') : 'plain';
 
 const store = createStore(pid);
 const modeSeg = seg([['ide', 'IDE'], ['trial', 'Trial']], mode, setMode, 'Mode');
@@ -87,32 +85,28 @@ function splitter(which, label) {
 const side = h('aside.side', { 'aria-label': 'Edits and probes' });
 const tabs = h('div.tabs.main-tabs', { role: 'tablist', 'aria-label': 'Open items' });
 const tools = h('div.tab-tools');
-const variantEl = h('div.variant');
+const editorEl = h('div.main-ed');
+const mainEl = h('div.main-host', editorEl, markArt('ridge', 'main-mark'));
 const tomlEl = h('div.toml-host', { hidden: true });
-const center = h('section.center', { 'aria-label': 'Editor' }, h('div.tab-row', tabs, tools), variantEl, tomlEl);
+const center = h('section.center', { 'aria-label': 'Editor' }, h('div.tab-row', tabs, tools), mainEl, tomlEl);
 const bottomEl = h('section.bottom', { 'aria-label': 'Results' });
 const ideEl = h('div.ide-grid', side, splitter('side', 'Resize side panel'), center, splitter('bottom', 'Resize bottom panel'), bottomEl);
 const trialEl = h('div.trial-host');
 main.append(ideEl, trialEl);
 applySizes();
 
-/* ---------- ctx for main-panel variants ---------- */
+/* ---------- ctx shared by the panels ---------- */
 
 let bottom;
 const ctx = {
   pid,
   project: null,
   model: null,
-  models: MODELS,
-  loopBounds,
   store,
-  api,
   jobs: {
     start: (kind, input, opts) => jobs.start(pid, kind, input, opts),
     run: (kind, input, opts) => jobs.run(pid, kind, input, opts),
     fraction: jobs.fraction,
-    active: jobs.active,
-    subscribe: jobs.subscribe,
   },
   tune: {
     async start(editId, method, total) {
@@ -148,34 +142,8 @@ const ctx = {
       store.set({ tune: { ...store.get().tune, chosen: i } });
     },
   },
-  controls: {
-    ...C,
-    editEditor: E.editEditor,
-    directionEditor: E.directionEditor,
-    expertEditor: E.expertEditor,
-    structureEditor: E.structureEditor,
-    mergeEditor: E.mergeEditor,
-    probeEditor: E.probeEditor,
-    benchEditor: E.benchEditor,
-    galleryView: E.galleryView,
-    probeResults: E.probeResults,
-    tuneControl: E.tuneControl,
-    tryIt: E.tryIt,
-    mountEditor: E.mountEditor,
-    editLabel: E.editLabel,
-    editTitle: E.editTitle,
-    editLayers: E.editLayers,
-    miniScale: E.miniScale,
-    probeName: E.probeName,
-    itemFor: E.itemFor,
-  },
-  ui,
-  refOf,
-  parseRef,
-  status,
   layout: {
     showBottom: (tab) => bottom?.show(tab),
-    setTabsVisible: (v) => { center.querySelector('.tab-row').hidden = !v; },
   },
 };
 
@@ -269,28 +237,21 @@ async function start() {
   bottom = mountBottom(bottomEl, ctx);
   const toml = mountToml(tomlEl, ctx);
 
-  let variant;
-  try {
-    const mod = await import(`../panels/${panelName}.js`);
-    variant = mod.mount(variantEl, ctx);
-  } catch (err) {
-    console.warn(`panel ${panelName}:`, err.message);
-    const mod = await import('../panels/plain.js');
-    variant = mod.mount(variantEl, ctx);
-  }
+  const editor = E.mountEditor(editorEl, ctx);
 
   let wasToml = false;
   const render = (state) => {
     sideCtl.update(state);
     renderTabs(state);
     const isToml = state.active === 'toml';
-    variantEl.hidden = isToml;
+    mainEl.hidden = isToml;
+    mainEl.classList.toggle('is-empty', !state.active);
     tomlEl.hidden = !isToml;
     if (isToml && !wasToml) toml.show();
     wasToml = isToml;
     toml.update(state);
     bottom.update(state);
-    variant.update(state);
+    editor.update(state);
   };
   store.subscribe(render);
   onStatus((s) => store.set({ lease: s.lease, me: s.me }));

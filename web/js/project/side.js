@@ -1,6 +1,7 @@
 import { h, icon, iconKey, confirmIcon, toggle, menu, fmt, clear } from '../ui.js';
 import { refOf, TIERS } from '../store.js';
 import { editLabel, miniScale } from '../editors.js';
+import { markArt } from '../marks.js';
 
 const ADD = [
   ['direction', 'Direction'],
@@ -32,7 +33,8 @@ export function mountSide(el, ctx) {
     h('section.side-sec.edits-sec', { 'aria-labelledby': 'h-edits' },
       h('header.sec-head', h('h2', { id: 'h-edits' }, 'Edits'), h('span.grow'), undo, redo, add),
       saveErr,
-      list),
+      list,
+      h('div.side-mark', { 'aria-hidden': 'true' }, markArt('lanes'))),
     h('section.side-sec.probe-sec', { 'aria-labelledby': 'h-probes' },
       h('header.sec-head', h('h2', { id: 'h-probes' }, 'Probes'), h('span.grow'), addProbe),
       probeList,

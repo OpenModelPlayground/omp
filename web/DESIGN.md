@@ -2,7 +2,7 @@
 
 ## Context (from discovery)
 
-- Artifact type: SaaS application with a three-panel IDE at its centre; auth pages, a project list, settings and a profile share the same system.
+- Artifact type: SaaS application with a three-panel IDE at its centre; auth pages, a project list and settings share the same system.
 - Positioning: technical, utilitarian.
 - Audience: people who change open-weight model behaviour by hand and read the numbers that come back. Primary action: change the edits, run a benchmark, read the result.
 - Adjectives: exact, instrumental, quiet, legible, physical.
@@ -80,14 +80,15 @@
 
 - Grid: application frame. A 44px bezel bar across the top of every page. The IDE is a three-panel grid (side | main / bottom) with draggable seams; sizes persist in localStorage.
 - Spacing rhythm: 4-8px inside a control group, 16px between groups, 24-32px between page sections; seams instead of boxes.
-- Signature layout move: the frame bar is the instrument's display strip. Left: a neutral placeholder box for the mark (a link to Projects) and the project name, which is renamed in place (click or Enter turns it into an input of the same type; Enter or blur saves, Escape cancels, an empty name reverts). Right: the runtime control, settings and profile on every page after login.
+- Signature layout move: the frame bar is the instrument's display strip. Left: a neutral placeholder box for the mark (a link to Projects) and the project name, which is renamed in place (click or Enter turns it into an input of the same type; Enter or blur saves, Escape cancels, an empty name reverts). Right: the runtime control and settings on every page after login.
 - Runtime control (after Colab's Connect button): one joined key with a chevron. Off = accent "Connect"; starting = "Connecting" with the sweep line; ready = "GPU" plus the running time in a lit readout. The key or the chevron opens a bezel popover: state, running time, credits, rate per hour, time left, idle timeout, Disconnect (or Connect) and "Buy credits". Jobs still connect on their own. The balance is not in the frame; it is the main readout on the settings page.
-- Auth pages: the same frame bar (without account controls); the form sits in a 27rem surface column on the left, closed by a seam, the same shape as the IDE side panel. No centred card.
-- Plain main panel: editor on the left, try-it in a panel-grey column on the right; under 860px of panel width the try-it moves below the editor (container query).
+- Auth pages: the same frame bar (without account controls); the form sits in a 27rem surface column on the left, closed by a seam, the same shape as the IDE side panel. No centred card. The rest of the page holds the scene (see Imagery).
+- Main panel: the open editor only. Replies are read in the Evals tab of the bottom panel.
+- Bottom panel tabs: Benchmarks, Evals, Tune, Exports. Evals is a per-project prompt list (kept in localStorage) with three columns: Prompt, Original, Edited. Edited replies are shaded by how far each token moved (five steps each way, legend less/more); replies that share under 20 percent of their words are shown apart without shading. An edit change marks edited replies stale and re-runs them after 800ms, only while the tab is shown; one job runs at a time; Run becomes Stop. Under 640px of pane width the columns stack.
 - Density: dense. Scanning: F; the edits list sits top-left.
 - Side panel: Edits, Probes (with Gallery), Benchmarks. Edits render in the API's fixed order (merge, direction, expert, structure); there is no reordering. Benchmarks list the three built-in tiers as fixed rows and custom benchmarks with their kind and a delete key; a row opens its editor as a main-panel tab.
-- Dashboard: a card grid (the one place cards are allowed). The first card creates a project: a + key, a name field and Create; the model defaults to Inkling 2 Mini. Each project card shows name, model and last change, opens on click and has a delete key.
-- Settings: a 15rem sidebar (Credits, GPU, API keys) beside one section at a time; the section is kept in the URL hash. Credits leads with the balance in a large lit readout and the GPU time it buys, then packs and history.
+- Dashboard: a card grid (the one place cards are allowed). The first card creates a project: a name field and Create; the model defaults to Inkling 2 Mini. Each project card shows name, model, the Refusals (instant tier) and Accuracy (quick tier) pairs as Original and Edited numbers with bars on one 0-100 scale, and last change; a measure without results is left out, a missing side shows a dash. The card opens on click and has a delete key.
+- Settings: a 15rem sidebar (Credits, GPU, API keys, Profile) beside one section at a time; the section is kept in the URL hash, and `profile.html` redirects to `#profile`. Credits leads with the balance in a large lit readout and the GPU time it buys, then Buy (packs) and Subscription side by side, then history. Without a subscription the plans are keys like the packs (credits / month, price); with one, a sunk box shows plan, credits, status (Active, Canceling, Past due), the renew or end date and Manage. API keys: create form, the one-time secret, the key list, then Agent setup, a read-only monospace block with a copy key whose key placeholder is filled in once a key is created. Profile: email, name, password, then Sign out and Delete account.
 - Trial: one centred reading column (max 46rem). Before the first message the composer sits in the middle; after it, it docks at the bottom. The composer is one rounded box: an auto-growing textarea, then a row with the model picker, the Chat/Agent switch and a round send key that becomes stop. Enter sends, Shift+Enter breaks the line. User messages are soft right-aligned bubbles; replies are plain text; agent steps are collapsible blocks. A + key starts a new chat.
 - Responsive: desktop-first (1024px is the narrowest IDE target); under 900px the side panel stacks above the main panel.
 
@@ -104,7 +105,7 @@
 - Benchmark results: one table. Rows are benchmarks with plain measure names (Refusals, Drift, Accuracy, Score); columns Original and Edited, each a number then a bar on the same scale; the verdict is a word (Better, Worse, Same, Fewer, More) with a check or cross icon, so it never relies on colour. Run per row and Run all. No arrows. Custom benchmarks are rows like the built-ins.
 - Benchmark editor: name, kind (Refusal or Choice) and Run in the header; refusal = a prompt list (paste, or drop .txt/.json/.jsonl); choice = question rows with lettered options and a radio for the correct one (paste or drop JSON). The bottom panel shows results only.
 - Overlays: popover menus only (add edit, model picker, runtime); dialog only for account deletion. Focus moves in and returns to the trigger; Escape closes.
-- Empty states: the action itself (an "Add" key or the create form) stands in the empty space. No sentences.
+- Empty states: the action itself (an "Add" key or the create form) stands in the empty space, over a faint mark (see Imagery). No sentences.
 - Loading: readouts show "--" until a value arrives; running jobs show a thin progress line on the key that started them.
 - Errors: the API's short message, inline next to what failed. 402 shows "No credits" with a "Buy" link; 429 shows "GPU busy".
 - Focus ring: `box-shadow: 0 0 0 1px var(--panel), 0 0 0 3px var(--accent)`.
@@ -113,7 +114,7 @@
 
 - Durations: 100ms (press, switch), 150ms (popover), 200ms (panel reveal).
 - Easing: --ease-out cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out cubic-bezier(0.77, 0, 0.175, 1).
-- What animates: transform and opacity only; the switch knob, popover open from its trigger corner, the job progress line. Nothing animates on load. Reduced motion: transitions removed, progress line stays static at its value.
+- What animates: transform and opacity only; the switch knob, popover open from its trigger corner, the job progress line. The auth scene is the one continuous animation (canvas, 60fps, paused while the tab is hidden). Reduced motion: transitions removed, progress line stays static at its value, the scene draws one still frame.
 
 ## Iconography
 
@@ -121,8 +122,10 @@
 
 ## Imagery and illustration
 
-- Mode: none. The product's own charts (separation per layer, histograms, tune scatter) are the only images; they are drawn as instrument traces: amber on bezel inside readout windows, or ink on surface in editors.
-- Avoid: stock imagery, blobs, illustrations of any kind.
+- Mode: drawn from the product's own forms, never pictures. The product's charts (separation per layer, histograms, tune scatter) are drawn as instrument traces: amber on bezel inside readout windows, or ink on surface in editors.
+- Auth scene (`js/scene.js`): a canvas beside the form showing a slowly orbiting 3D bench: a ridgeline of layers that parts and closes, the 24-cell layer scale on the floor, lanes and an expert grid. Ink and accent tokens only, no text, `aria-hidden`; hidden under 900px.
+- Marks (`js/marks.js`): faint static SVG line drawings behind empty areas: a ridgeline in the empty main panel, layer lanes under the edits list, a layer strip in empty bottom panes. Line colour at low contrast, `aria-hidden`, no pointer events, no text.
+- Avoid: stock imagery, blobs, figurative illustration.
 
 ## Accessibility
 
@@ -167,6 +170,8 @@
 - Defects fixed: a class collision that collapsed the layer scale; "null" text in the tune header; benchmark form overlapping the table at 1024px; profile actions stretched full width.
 - Checked: accent outside 250-320; no gradients; no cream; primary face is not on the ban list; no all-caps labels, no eyebrows, no numbered markers; no dot separators or status dots; no cards, no side-tab borders, no diffuse shadows; tabular numerals in every number column; focus visible; one signature (readouts).
 
+- Revision 2026-12-07 (second round): one main panel (variants retired), Evals tab, dashboard stats without arrows, subscription, agent setup, profile in settings, auth scene and faint marks; no helper text added.
+
 - Revision 2026-12-07: removed the credits readout and stop key from the frame (one runtime control instead); no status dots added for the runtime (state is the label); no arrow glyphs in results; no helper text in the new editors; cards limited to the dashboard.
 
 ## Changelog
@@ -174,3 +179,4 @@
 - 2026-12-07: first version. Bench direction, tokens, components, IDE frame.
 - 2026-12-07: screenshot pass; auth side column, plain panel two columns, chart sizes, markers instead of edge bars.
 - 2026-12-07: owner review. Placeholder mark, in-place rename, gear icon, runtime Connect control, dashboard cards, settings sidebar, instruments for every editor, Edits in fixed order, benchmark results table and editor, chat-style trial.
+- 2026-12-07: second round. Variants retired for one main panel; Evals bottom tab replaces try-it; dashboard stats; subscription and agent setup in settings; profile moved into settings; auth scene and empty-area marks.
