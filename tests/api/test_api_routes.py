@@ -98,6 +98,33 @@ def test_projects(user):
     assert r2.status == 201 and r2["model"] == "inkling-2-mini"
     assert user.api.delete(f"/v1/projects/{r2['id']}").status == 200
 
+
+def test_project_list_stats(user):
+    from omp_api import db
+
+    p = user.api.post("/v1/projects", {"name": "s"}).body
+    pid, base = p["id"], p["base_fp"]
+    empty = {"original": None, "edited": None}
+    listed = user.api.get("/v1/projects")["projects"]
+    assert listed[0]["stats"] == {"instant": empty, "quick": empty}
+
+    fp = user.api.patch(f"/v1/projects/{pid}", {"edits": EDITS})["fp"]
+    assert fp != base
+    put = {
+        (base, "instant"): {"refusal": 0.9, "drift": 0.0},
+        (base, "quick"): {"accuracy": 0.8, "correct": 4, "total": 5},
+        (fp, "instant"): {"refusal": 0.1, "drift": 0.02},
+        ("f" * 16, "quick"): {"accuracy": 0.1},
+        (fp, "full"): {"refusals": 1, "total": 2, "samples": []},
+    }
+    for (f, tier), result in put.items():
+        db.put({"PK": f"PROJECT#{pid}", "SK": f"RESULT#{f}#{tier}", "result": result})
+    stats = user.api.get("/v1/projects")["projects"][0]["stats"]
+    assert stats == {
+        "instant": {"original": put[(base, "instant")], "edited": put[(fp, "instant")]},
+        "quick": {"original": put[(base, "quick")], "edited": None},
+    }
+
     r = user.api.patch(f"/v1/projects/{pid}", {"name": "renamed", "edits": EDITS})
     assert r.status == 200, r
     assert r["name"] == "renamed" and r["edits"] == EDITS

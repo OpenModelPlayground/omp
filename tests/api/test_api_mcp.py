@@ -70,6 +70,7 @@ def test_mcp(emu, user, other):
     assert user.api.get(f"/v1/projects/{pid}")["name"] == "via mcp"
     listed = call("list_projects", {})
     assert [p["id"] for p in listed["structuredContent"]["projects"]] == [pid]
+    assert listed["structuredContent"]["projects"][0]["stats"]["quick"]["edited"] is None
     me = call("get_me", {})["structuredContent"]
     assert me["uid"] == user.uid and me["credits"] == 600
 

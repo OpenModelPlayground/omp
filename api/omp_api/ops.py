@@ -123,20 +123,40 @@ def delete_me(user):
 # Projects
 
 
-def list_projects(user):
-    items = db.query(f"USER#{user['uid']}", "PROJECT#")
-    keep = ("id", "name", "model", "created", "updated")
+STAT_TIERS = ("instant", "quick")
+
+
+def base_fp(model):
+    return omp_edits.fingerprint(omp_edits.parse(omp_edits.empty(model)))
+
+
+def project_stats(pid, fp, base):
+    """Cached instant and quick results for the original model and the current edits."""
+    found = {}
+    for f in {fp, base}:
+        for r in db.query(f"PROJECT#{pid}", f"RESULT#{f}#"):
+            found[r["SK"].removeprefix("RESULT#")] = r.get("result")
     return {
-        "projects": [{k: v for k, v in strip(i, "PROJECT#").items() if k in keep} for i in items]
+        t: {"original": found.get(f"{base}#{t}"), "edited": found.get(f"{fp}#{t}")}
+        for t in STAT_TIERS
     }
+
+
+def list_projects(user):
+    out = []
+    for i in db.query(f"USER#{user['uid']}", "PROJECT#"):
+        pid = i["SK"].removeprefix("PROJECT#")
+        _, fp = jobs.edits_info(pid, i["model"], i["toml"], strict=False)
+        view = {"id": pid} | {k: i[k] for k in ("name", "model", "created", "updated")}
+        out.append(view | {"stats": project_stats(pid, fp, base_fp(i["model"]))})
+    return {"projects": out}
 
 
 def project_view(item):
     pid = item["SK"].removeprefix("PROJECT#")
     doc, fp = jobs.edits_info(pid, item["model"], item["toml"], strict=False)
     out = {k: item[k] for k in ("name", "model", "toml", "created", "updated")}
-    base_fp = omp_edits.fingerprint(omp_edits.parse(omp_edits.empty(item["model"])))
-    return {"id": pid} | out | {"edits": doc["edit"], "fp": fp, "base_fp": base_fp}
+    return {"id": pid} | out | {"edits": doc["edit"], "fp": fp, "base_fp": base_fp(item["model"])}
 
 
 def create_project(user, name, model="inkling-2-mini"):
@@ -464,7 +484,14 @@ OPS = [
         "Change the display name or the GPU idle timeout in seconds.",
     ),
     Op("delete_me", "DELETE", "/v1/me", delete_me, obj(), "Delete the account.", mcp=False),
-    Op("list_projects", "GET", "/v1/projects", list_projects, obj(), "List projects."),
+    Op(
+        "list_projects",
+        "GET",
+        "/v1/projects",
+        list_projects,
+        obj(),
+        "List projects, each with cached instant and quick results for the original and edited model.",
+    ),
     Op(
         "create_project",
         "POST",
