@@ -16,7 +16,8 @@
 .split { background: linear-gradient(90deg, var(--line) 0 2px, #fff 2px 3px, var(--panel) 3px); touch-action: none; }
 .split-v { cursor: col-resize; }
 .split-h { cursor: row-resize; background: linear-gradient(var(--line) 0 2px, #fff 2px 3px, var(--panel) 3px); }
-.split:hover, .split:focus-visible { background: var(--accent); box-shadow: none; border-radius: 0; }
+.split:hover, .split:focus-visible { background: var(--accent); border-radius: 0; }
+.split:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
 
 /* Side panel */
 .side-sec { display: flex; flex-direction: column; min-height: 0; }
