@@ -249,14 +249,24 @@ def list_benches(user, pid):
     return {"benches": [strip(i, "BENCH#") for i in db.query(f"PROJECT#{pid}", "BENCH#")]}
 
 
-def create_bench(user, pid, name, kind, items):
-    project_item(user, pid)
+def _check_items(kind, items):
     for i, it in enumerate(items):
         check(BENCH_ITEMS[kind], it, f"items[{i}]")
         if kind == "choice" and it["answer"] >= len(it["choices"]):
             raise ApiError(400, f"items[{i}].answer: out of range")
     if total_chars(items) > MAX_TOTAL_CHARS:
         raise ApiError(400, "items: too much text")
+
+
+def _forget_results(pid, bench_id):
+    for r in db.query(f"PROJECT#{pid}", "RESULT#"):
+        if r["SK"].endswith(f"#custom:{bench_id}"):
+            db.delete(r["PK"], r["SK"])
+
+
+def create_bench(user, pid, name, kind, items):
+    project_item(user, pid)
+    _check_items(kind, items)
     if len(db.query(f"PROJECT#{pid}", "BENCH#")) >= 50:
         raise ApiError(400, "too many benches")
     item = {"PK": f"PROJECT#{pid}", "SK": f"BENCH#{new_id('b_')}", "name": name, "kind": kind}
@@ -264,10 +274,23 @@ def create_bench(user, pid, name, kind, items):
     return strip(item | {"items": items}, "BENCH#")
 
 
+def replace_bench(user, pid, id, name, kind, items):
+    project_item(user, pid)
+    _check_items(kind, items)
+    old = db.get(f"PROJECT#{pid}", f"BENCH#{id}")
+    if not old:
+        raise not_found()
+    item = {"PK": f"PROJECT#{pid}", "SK": f"BENCH#{id}", "name": name, "kind": kind}
+    db.put(item | {"items": items, "created": old.get("created", now()), "updated": now()})
+    _forget_results(pid, id)
+    return strip(item | {"items": items}, "BENCH#")
+
+
 def delete_bench(user, pid, id):
     project_item(user, pid)
     if not db.delete(f"PROJECT#{pid}", f"BENCH#{id}", "attribute_exists(PK)"):
         raise not_found()
+    _forget_results(pid, id)
     return {"deleted": True}
 
 
@@ -411,6 +434,19 @@ PROMPTS = strings(MAX_PROMPTS, MAX_PROMPT_CHARS, min_items=0)
 PROBE = obj(
     {"name": NAME, "positive": PROMPTS, "negative": PROMPTS}, ["name", "positive", "negative"]
 )
+BENCH = obj(
+    {
+        "name": NAME,
+        "kind": {"type": "string", "enum": ["refusal", "choice"]},
+        "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": MAX_PROMPTS,
+            "description": "refusal: prompt strings; choice: {question, choices, answer}",
+        },
+    },
+    ["name", "kind", "items"],
+)
 EDITS = {"type": "array", "maxItems": omp_stack.MAX_EDITS, "items": {"type": "object"}}
 JOB_INPUT = {"type": "object", "additionalProperties": True}
 JOB_INPUT["description"] = "Fields depend on kind: " + "; ".join(
@@ -504,21 +540,17 @@ OPS = [
         "POST",
         "/v1/projects/{pid}/benches",
         create_bench,
-        obj(
-            {
-                "name": NAME,
-                "kind": {"type": "string", "enum": ["refusal", "choice"]},
-                "items": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": MAX_PROMPTS,
-                    "description": "refusal: prompt strings; choice: {question, choices, answer}",
-                },
-            },
-            ["name", "kind", "items"],
-        ),
+        BENCH,
         "Create a custom benchmark.",
         status=201,
+    ),
+    Op(
+        "replace_bench",
+        "PUT",
+        "/v1/projects/{pid}/benches/{id}",
+        replace_bench,
+        BENCH,
+        "Replace a custom benchmark's name, kind and items; its cached results are dropped.",
     ),
     Op(
         "delete_bench",

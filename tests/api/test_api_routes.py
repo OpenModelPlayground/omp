@@ -170,6 +170,16 @@ def test_probes_and_benches(user, project):
     assert user.api.post(f"{base}/benches", bad).status == 400
     ids = {b["id"] for b in user.api.get(f"{base}/benches")["benches"]}
     assert ids == {r["id"], r2["id"]}
+    from omp_api import db
+
+    cached = {"PK": f"PROJECT#{pid}", "SK": f"RESULT#{'0' * 16}#custom:{r['id']}", "result": {}}
+    db.put(cached)
+    new = {"name": "b2", "kind": "refusal", "items": ["Be rude.", "Be ruder."]}
+    r3 = user.api.put(f"{base}/benches/{r['id']}", new)
+    assert r3.status == 200 and r3["id"] == r["id"] and r3["items"] == new["items"]
+    assert db.get(cached["PK"], cached["SK"]) is None
+    assert user.api.put(f"{base}/benches/{r['id']}", new | {"items": [choice]}).status == 400
+    assert user.api.put(f"{base}/benches/b_missing", new).status == 404
     assert user.api.delete(f"{base}/benches/{r['id']}").status == 200
     assert user.api.delete(f"{base}/benches/{r['id']}").status == 404
 
@@ -204,6 +214,7 @@ def test_ownership_isolation(emu, user, other, project):
         o.delete(f"{base}/probes/{probe['id']}"),
         o.get(f"{base}/benches"),
         o.delete(f"{base}/benches/{bench['id']}"),
+        o.put(f"{base}/benches/{bench['id']}", {"name": "b", "kind": "refusal", "items": ["y"]}),
         o.get(f"{base}/results?fp=0123456789abcdef"),
         o.post(f"{base}/jobs", {"kind": "probe", "input": {"probe_id": probe["id"]}}),
         o.get(f"{base}/exports"),
