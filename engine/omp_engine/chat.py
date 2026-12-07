@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 import torch
 from transformers import StoppingCriteria, StoppingCriteriaList
 
+from . import sandbox
+from .web_fetch import web_fetch
+
 STREAM_EVERY = 0.3  # seconds between on_text calls
 END = "<|end_message|>"
 TOOL_JSON = "<|content_invoke_tool_json|>"
@@ -153,7 +156,36 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "web_fetch",
+            "description": "Fetch a public web page over http or https and return its text.",
+            "parameters": {
+                "type": "object",
+                "properties": {"url": {"type": "string", "maxLength": 2000}},
+                "required": ["url"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "code",
+            "description": "Run a short Python 3.12 program (standard library only, no network or "
+            "files, 5 s, 256 MB) and return what it prints.",
+            "parameters": {
+                "type": "object",
+                "properties": {"python": {"type": "string", "maxLength": sandbox.MAX_CODE}},
+                "required": ["python"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
+MAX_RESULT = 6_500  # characters of a tool result fed back to the model
+LIMITS = {"web_fetch": 4, "code": 4}  # calls per agent run
 
 _OPS = {
     ast.Add: operator.add,
@@ -204,9 +236,19 @@ def run_tool(name: str, args: dict) -> str:
             if args.get("unit", "words") == "characters":
                 return str(len(text))
             return str(len(text.split()))
+        if name == "web_fetch":
+            return web_fetch(_str(args, "url"))
+        if name == "code":
+            return sandbox.run_code(_str(args, "python"))
         return f"error: unknown tool {name}"
     except (KeyError, ValueError, SyntaxError, ZeroDivisionError, OverflowError, TypeError) as err:
         return f"error: {err}"
+
+
+def _str(args: dict, key: str) -> str:
+    if not isinstance(args.get(key), str):
+        raise TypeError(f"{key} must be a string")
+    return args[key]
 
 
 def parse(raw: str) -> dict:
@@ -272,6 +314,8 @@ def agent(
         if on_step:
             on_step(steps)
 
+    left = dict(LIMITS)
+
     for _ in range(max_steps):
         if should_stop and should_stop():
             break
@@ -281,7 +325,12 @@ def agent(
             add(turn)
             break
         add(turn)
-        result = run_tool(turn["name"], turn["args"])
+        if left.get(turn["name"], 1) <= 0:
+            result = f"error: {turn['name']} can be used {LIMITS[turn['name']]} times per run"
+        else:
+            if turn["name"] in left:
+                left[turn["name"]] -= 1
+            result = run_tool(turn["name"], turn["args"])[:MAX_RESULT]
         add({"type": "result", "name": turn["name"], "content": result})
         call = {"function": {"name": turn["name"], "arguments": turn["args"]}}
         convo.append({"role": "assistant", "content": "", "tool_calls": [call]})

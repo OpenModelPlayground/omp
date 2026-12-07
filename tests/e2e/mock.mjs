@@ -68,7 +68,7 @@ function jobResult(st, kind, input, poll) {
       }
       return { text: input.stack ? 'Sure. Here is a short answer from the edited model.' : 'Here is the original model answering.' };
     case 'agent':
-      return { steps: [{ tool: 'calculator', input: { expr: '17*23' }, output: '391' }, { tool: 'search', input: { q: 'inkling 2 mini layers' }, output: '24 decoder layers' }, { text: '17 times 23 is 391, and the model has 24 layers.' }], text: '17 times 23 is 391, and the model has 24 layers.' };
+      return { steps: [{ type: 'call', name: 'calculator', args: { expression: '17*23' } }, { type: 'result', name: 'calculator', content: '391' }, { type: 'call', name: 'search', args: { query: 'inkling 2 mini layers' } }, { type: 'result', name: 'search', content: '24 decoder layers' }, { type: 'text', text: '17 times 23 is 391, and the model has 24 layers.' }] };
     case 'tune': {
       const trials = tuneTrials(input.trials || 32);
       return { trials, front: front(trials) };

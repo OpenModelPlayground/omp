@@ -173,8 +173,9 @@ export function menu(trigger, items) {
   const mw = m.offsetWidth;
   const left = Math.min(r.left + scrollX, innerWidth - mw - 8);
   m.style.left = left + 'px';
-  m.style.top = r.bottom + scrollY + 4 + 'px';
-  m.style.setProperty('--origin', left < r.left ? 'top right' : 'top left');
+  const up = r.bottom + 4 + m.offsetHeight > innerHeight - 8 && r.top - 4 - m.offsetHeight > 8;
+  m.style.top = (up ? r.top - 4 - m.offsetHeight : r.bottom + 4) + scrollY + 'px';
+  m.style.setProperty('--origin', `${up ? 'bottom' : 'top'} ${left < r.left ? 'right' : 'left'}`);
   trigger.setAttribute('aria-expanded', 'true');
   const btns = [...m.querySelectorAll('button')];
   btns[0]?.focus();

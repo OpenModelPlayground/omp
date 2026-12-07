@@ -159,7 +159,7 @@ function bar(v, max, cls) {
 function valueCell(m, side) {
   const x = m[side];
   return h('td.bm-val', { class: side },
-    h('span.bm-cell', bar(x.v, m.max, side), h('span.bm-num', x.text)));
+    h('span.bm-cell', h('span.bm-num', x.text), bar(x.v, m.max, side)));
 }
 
 function verdictCell(m) {

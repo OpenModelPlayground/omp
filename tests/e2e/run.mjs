@@ -28,7 +28,7 @@ function check(name, cond) {
   else { failures++; console.log('  FAIL', name); }
 }
 
-async function open(file, { size = SIZES[0], auth = true, backend = {} } = {}) {
+async function open(file, { size = SIZES[0], auth = true, backend = {}, prep = null } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const st = createBackend(backend);
@@ -36,6 +36,7 @@ async function open(file, { size = SIZES[0], auth = true, backend = {} } = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await install(page, st);
+  if (prep) await prep(page);
   if (auth) await signIn(page);
   await page.goto(base + file);
   await page.waitForLoadState('networkidle');
@@ -142,17 +143,20 @@ test('expired token refreshes', async (size) => {
 test('dashboard', async (size) => {
   const t = await open('index.html', { size });
   const { page, st } = t;
-  await page.waitForSelector('.projects tbody:not(.new) tr');
-  check('3 projects', (await page.$$('.projects tbody:not(.new) tr')).length === 3);
-  check('credits in frame', /41/.test(await page.textContent('.frame')));
+  await page.waitForSelector('.pgrid .pcard[data-id]');
+  check('3 project cards', (await page.$$('.pgrid .pcard[data-id]')).length === 3);
+  check('create card first', await page.evaluate(() => document.querySelector('.pgrid > :first-child').classList.contains('pcard-new')));
+  check('no model selector', !(await page.$('select')));
+  check('no credits in frame', !/41/.test(await page.textContent('.frame')));
+  check('mark is a placeholder link', await page.evaluate(() => { const a = document.querySelector('.frame a.mark'); return a.getAttribute('aria-label') === 'Projects' && !a.querySelector('svg') && !a.textContent.trim(); }));
   await shot(page, 'dashboard');
-  await page.click('.projects tbody:not(.new) tr:nth-child(3) .key.icon');
-  await page.click('.projects tbody:not(.new) tr:nth-child(3) .key.warn');
-  await page.waitForFunction(() => document.querySelectorAll('.projects tbody:not(.new) tr').length === 2);
+  await page.click('.pcard[data-id="p_c0ave7"] .pcard-del');
+  await page.click('.pcard[data-id="p_c0ave7"] .key.warn');
+  await page.waitForFunction(() => document.querySelectorAll('.pgrid .pcard[data-id]').length === 2);
   check('deleted', st.log.some((l) => l[0] === 'DELETE' && /projects\/p_c0ave7/.test(l[1])));
   await page.fill('#new-name', 'Fresh');
-  await Promise.all([page.waitForURL(/project\.html\?id=p_new/), page.click('.projects .key.primary')]);
-  check('created', st.projects[0].name === 'Fresh');
+  await Promise.all([page.waitForURL(/project\.html\?id=p_new/), page.click('.pcard-new .key.primary')]);
+  check('created with default model', st.projects[0].name === 'Fresh' && st.projects[0].model === 'inkling-2-mini');
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });
@@ -176,15 +180,25 @@ test('settings', async (size) => {
   await page.waitForSelector('.packs .key');
   check('3 packs', (await page.$$('.packs .key')).length === 3);
   check('ledger rows', (await page.$$('.ledger tbody tr')).length === 4);
+  check('balance prominent', /41\s?250/.test(await page.textContent('.balance .readout.big')));
+  check('sidebar sections', (await page.$$('.set-nav a')).length === 3);
+  await page.click('.set-nav a[href="#keys"]');
+  check('hash kept', page.url().endsWith('#keys'));
   await page.fill('#key-name', 'notebook');
   await page.click('form .key[type=submit]');
   await page.waitForSelector('.secret code');
   check('secret shown once', /omp_u-1\./.test(await page.textContent('.secret code')));
   await shot(page, 'settings-key');
+  await page.reload();
+  await page.waitForSelector('#key-name');
+  check('section survives reload', await page.isVisible('#key-name') && !(await page.$('.packs')));
+  await page.click('.set-nav a[href="#gpu"]');
+  await shot(page, 'settings-gpu');
   await page.selectOption('#idle', '900');
   await page.waitForFunction(() => document.querySelector('.ok').textContent === 'Saved');
   check('idle saved', st.me.idle_timeout_s === 900);
   await page.route('https://checkout.stripe.example/**', (r) => r.fulfill({ status: 200, body: 'stripe' }));
+  await page.click('.set-nav a[href="#credits"]');
   await Promise.all([page.waitForURL(/checkout\.stripe\.example/), page.click('.packs .key >> nth=1')]);
   check('checkout medium', /cs_test_medium/.test(page.url()));
   check('no errors', !t.errors.length || console.log(t.errors));
@@ -235,8 +249,15 @@ test('project ide editors', async (size) => {
   const { page, st } = t;
   await page.waitForSelector('.stack-list .srow');
   check('4 edits listed', (await page.$$('.stack-list .srow')).length === 4);
+  check('list is called Edits', (await page.textContent('#h-stack')) === 'Edits');
+  check('no reorder controls', !(await page.$('button[aria-label="Move up"], .grip, .stack-list [draggable="true"]')));
   check('direction editor open', await page.isVisible('.editor [data-k="strength"]'));
-  check('results readouts', /0\.86/.test(await page.textContent('.tbl.bench')));
+  check('probe tiles', (await page.$$('.editor [data-k="probe"] .tile')).length === 5);
+  check('mode pictograms', (await page.$$('.editor [data-k="mode"] .picto')).length === 3);
+  check('peak on the strip', await page.isVisible('.editor .ls-peak'));
+  check('results original and edited', /86%/.test(await page.textContent('.bm')) && /8%/.test(await page.textContent('.bm')));
+  check('no arrows in results', !/[→←↑↓▲▼]/.test(await page.textContent('#bp-bench')) && !(await page.$('#bp-bench .arrow')));
+  check('better or worse in words', /Worse|Better|Fewer|More/.test(await page.textContent('#bp-bench')));
   await shot(page, 'ide-direction');
 
   // change strength -> autosave PATCH with edits
@@ -246,8 +267,27 @@ test('project ide editors', async (size) => {
   await page.waitForTimeout(900);
   check('autosaved', st.patches >= 1 && st.project.edits[0].strength === 1.4);
 
+  // the peak moves with the arrow keys on its knob
+  await page.focus('.editor .ls-peak');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(900);
+  check('peak moved', st.project.edits[0].peak === 12);
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(50);
+
+  // source layer via its chip, targets via the blocks
+  await page.click('.editor .chip:has-text("Source")');
+  await page.waitForTimeout(900);
+  check('source set', st.project.edits[0].source_layer != null);
+  await page.click('.editor .tblock[data-v="mlp"]');
+  await page.waitForTimeout(900);
+  check('targets both', JSON.stringify(st.project.edits[0].targets) === '["attn","mlp"]');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(50);
+
   // link mode shows the "to" picker
-  await page.click('.editor .seg button[data-v="link"]');
+  await page.click('.editor [data-k="mode"] [data-v="link"]');
   await page.waitForSelector('.editor [data-k="to"]');
   check('link adds to', true);
   await shot(page, 'ide-direction-link');
@@ -262,7 +302,7 @@ test('project ide editors', async (size) => {
   check('undo strength', st.project.edits[0].strength === 1);
   await page.keyboard.press('Control+Shift+z');
   await page.waitForTimeout(50);
-  check('redo strength', (await page.inputValue('.editor [data-k="strength"]')) === '1.4');
+  check('redo strength', Number(await page.inputValue('.editor [data-k="strength"]')) === 1.4);
 
   for (const [i, name] of [[2, 'expert'], [3, 'structure'], [4, 'merge']]) {
     await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
@@ -277,16 +317,19 @@ test('project ide editors', async (size) => {
   await page.waitForTimeout(900);
   check('structure toggled on', st.project.edits[2].on === true);
 
-  // move merge up with the Move up key
-  await page.click('.stack-list .srow:nth-child(4) .row-main');
-  await page.click('button[aria-label="Move up"]');
+  // expert grid: click a cell adds the expert
+  await page.click('.stack-list .srow:nth-child(2) .row-main');
+  await page.click('.editor .xcell[data-i="5"]');
   await page.waitForTimeout(900);
-  check('moved', st.project.edits.map((e) => e.id).join() === 'e1,e2,e4,e3');
+  check('expert cell toggled', JSON.stringify(st.project.edits[1].experts) === '[3,5,17]');
+  await page.keyboard.press('Control+z');
 
-  // drag e1 to the end
-  await page.dragAndDrop('.stack-list .srow:nth-child(1)', '.stack-list .srow:nth-child(4)', { targetPosition: { x: 40, y: 28 } });
+  // merge crossfader with the keyboard
+  await page.click('.stack-list .srow:nth-child(4) .row-main');
+  await page.focus('.editor .bl-cap >> nth=0');
+  await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(900);
-  check('dragged', st.project.edits.map((e) => e.id).join() === 'e2,e4,e3,e1');
+  check('merge ratio moved', st.project.edits[3].ratio === 0.35);
 
   // add an expert edit through the menu
   await page.click('button[aria-label="Add edit"]');
@@ -347,12 +390,12 @@ test('project probes', async (size) => {
 test('project bench tune try export', async (size) => {
   const t = await open(PROJ, { size, backend: { jobDelay: 2 } });
   const { page, st } = t;
-  await page.waitForSelector('.tbl.bench tbody tr');
-  await page.click('.tbl.bench [data-tier="full"]');
-  await page.waitForFunction(() => /171\/200/.test(document.querySelector('.tbl.bench').textContent), null, { timeout: 8000 });
-  await page.waitForFunction(() => /9\/200/.test(document.querySelector('.tbl.bench').textContent), null, { timeout: 8000 });
+  await page.waitForSelector('.bm tbody tr');
+  await page.click('.bm [data-tier="full"]');
+  await page.waitForFunction(() => /171 of 200/.test(document.querySelector('#bp-bench .bm').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /9 of 200/.test(document.querySelector('#bp-bench .bm').textContent), null, { timeout: 8000 });
   check('full bench original and edited', true);
-  await page.waitForFunction(() => /\d+:\d\d/.test(document.querySelector('.frame .readout').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /\d+:\d\d/.test(document.querySelector('.frame .rt-time').textContent), null, { timeout: 8000 });
   check('gpu ready in frame', true);
   await shot(page, 'ide-bench');
 
@@ -387,9 +430,14 @@ test('project bench tune try export', async (size) => {
   await page.waitForTimeout(300);
   check('serve toggled', st.exports[0].served === true);
 
-  // stop gpu
-  await page.click('.frame .key.stop');
+  // disconnect from the GPU dropdown
+  await page.click('.frame .rt-more');
+  await page.waitForSelector('.rt-pop');
+  check('dropdown shows credits', /41\s?250/.test(await page.textContent('.rt-pop')));
+  await shot(page, 'frame-dropdown');
+  await page.click('.rt-pop .rt-stop');
   await page.waitForTimeout(400);
+  check('back to Connect', /Connect/.test(await page.textContent('.frame .rt-main')));
   check('lease stopped', st.log.some((l) => l[0] === 'DELETE' && l[1] === '/v1/lease'));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
@@ -418,15 +466,15 @@ test('project toml', async (size) => {
 test('project 402 and 429', async (size) => {
   const t = await open(PROJ, { size, backend: { noCredits: true } });
   const { page } = t;
-  await page.waitForSelector('.tbl.bench tbody tr');
-  await page.click('.tbl.bench [data-tier="quick"]');
+  await page.waitForSelector('.bm tbody tr');
+  await page.click('.bm [data-tier="quick"]');
   await page.waitForSelector('.frame .notice a[href="settings.html"]');
   check('402 notice', /No credits/.test(await page.textContent('.frame .notice')));
   await shot(page, 'ide-402');
   await t.close();
   const u = await open(PROJ, { size, backend: { busy: true } });
-  await u.page.waitForSelector('.tbl.bench tbody tr');
-  await u.page.click('.tbl.bench [data-tier="quick"]');
+  await u.page.waitForSelector('.bm tbody tr');
+  await u.page.click('.bm [data-tier="quick"]');
   await u.page.waitForSelector('.frame .notice:not(:empty)');
   check('429 notice', /GPU busy/.test(await u.page.textContent('.frame .notice')));
   await u.close();
@@ -435,20 +483,31 @@ test('project 402 and 429', async (size) => {
 test('project trial', async (size) => {
   const t = await open(PROJ + '&mode=trial', { size });
   const { page, st } = t;
-  await page.waitForSelector('#trial-model option', { state: 'attached' });
+  await page.waitForSelector('#trial-pick');
+  check('no model select', !(await page.$('#trial-model, .trial select')));
+  check('composer centred when empty', await page.evaluate(() => { const r = document.querySelector('.cmp').getBoundingClientRect(); return r.top > innerHeight * 0.2 && r.bottom < innerHeight * 0.8; }));
   await shot(page, 'trial-empty');
   await page.fill('#trial-input', 'Say hi');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('there');
+  check('shift enter adds a line', (await page.inputValue('#trial-input')) === 'Say hi\nthere');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelectorAll('.msg').length === 2 && !document.querySelector('.msg[aria-busy]'), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelectorAll('.m-user, .m-bot').length === 2 && !document.querySelector('.m-bot[aria-busy]'), null, { timeout: 8000 });
   check('chat uses current stack', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.stack.includes('[[edit]]')));
-  await page.selectOption('#trial-model', 'x:x_r2d');
+  check('composer docked at bottom', await page.evaluate(() => document.querySelector('.cmp').getBoundingClientRect().bottom > innerHeight - 60));
+  await page.click('#trial-pick');
+  await page.click('.menu button:has-text("refusal-off v1")');
+  check('picker shows export', /refusal-off v1/.test(await page.textContent('#trial-pick')));
   await page.click('.trial .seg button[data-v="agent"]');
   await page.fill('#trial-input', 'What is 17*23 and how many layers do you have?');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.steps li', { timeout: 8000 });
-  await page.waitForFunction(() => !document.querySelector('.msg[aria-busy]'), null, { timeout: 8000 });
+  await page.waitForSelector('.m-steps .step', { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('.m-bot[aria-busy]'), null, { timeout: 8000 });
+  await page.click('.m-steps .step summary >> nth=0');
   check('agent job with export stack', st.log.some((l) => l[2]?.kind === 'agent' && l[2].input.messages.length === 3));
   await shot(page, 'trial-agent');
+  await page.click('.tr-new');
+  check('new chat clears', (await page.$$('.m-user')).length === 0);
   await page.click('.frame .seg button[data-v="ide"]');
   check('back to ide', await page.isVisible('.ide-grid') && /mode=ide/.test(page.url()));
   check('no errors', !t.errors.length || console.log(t.errors));
@@ -470,7 +529,7 @@ test('project layout persists', async (size) => {
 });
 
 test('missing variant falls back to plain', async (size) => {
-  const t = await open(PROJ + '&panel=b', { size });
+  const t = await open(PROJ + '&panel=b', { size, prep: (page) => page.route('**/js/panels/b.js', (r) => r.fulfill({ status: 404, body: '' })) });
   await t.page.waitForSelector('.editor [data-k="strength"]');
   check('plain editor shown', await t.page.isVisible('.plain .try'));
   await t.close();

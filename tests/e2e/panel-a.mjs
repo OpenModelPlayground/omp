@@ -308,6 +308,7 @@ test('probe: separation along the column, histogram per layer', async (size) => 
   await page.click('.probe-sec .srow:has-text("refusal") .row-main >> nth=1');
   await page.waitForSelector('.pa-svg .sep:not(.guide)');
   await shot(page, 'a-gallery');
+  check('gallery without histogram shows no stray text', !/null|undefined/.test(await page.textContent('.pa-ctl')));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });

@@ -119,6 +119,8 @@
   .pb-head { padding-left: 84px; }
 }
 @container (max-width: 760px) {
+  .pb-head .lbl { display: none; }
+  .pb-head [data-k="b-measure"] { width: 28px; padding: 0; }
   .pb-try .try-out { grid-template-columns: 1fr; }
 }
 @container (max-width: 620px) {

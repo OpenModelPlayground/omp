@@ -1,14 +1,17 @@
 import * as api from '../api.js';
 import { mountFrame } from '../frame.js';
-import { h, field, select, confirmIcon, iconKey, listOf, clear, fmt, busy } from '../ui.js';
+import { h, field, select, confirmIcon, iconKey, listOf, clear, fmt, busy, duration } from '../ui.js';
 import { when } from './common.js';
 
 mountFrame({ current: 'settings' });
 const main = document.getElementById('main');
+main.classList.remove('page');
+main.classList.add('settings');
 
 /* Credits */
-const balance = h('span.readout', h('span.v', '--'), h('span.u', 'credits'));
-const packs = h('div.keys.packs');
+const balance = h('span.v', '--');
+const left = h('span.v', '--');
+const packs = h('div.packs');
 const ledger = h('tbody');
 const creditErr = h('p.err', { role: 'alert' });
 
@@ -24,35 +27,58 @@ const idle = select(IDLE.map(([v, l]) => [String(v), l]), '300', saveIdle, { id:
 const idleMsg = h('span.ok', { role: 'status' });
 const idleErr = h('span.err', { role: 'alert' });
 
-main.append(
+const SECTIONS = {
+  credits: ['Credits', h('section.set-sec', { 'aria-labelledby': 'h-credits' },
+    h('h2', { id: 'h-credits' }, 'Credits'),
+    h('div.balance',
+      h('div.readout.big', { role: 'status', 'aria-label': 'Balance' }, balance, h('span.u', 'credits')),
+      h('div.readout.mid', { title: 'Time left' }, h('span.u', 'GPU time'), left)),
+    h('h3', 'Buy'),
+    packs,
+    creditErr,
+    h('h3', 'History'),
+    h('table.tbl.ledger', h('thead', h('tr', h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Kind'), h('th.n', { scope: 'col' }, 'Credits'))), ledger))],
+  gpu: ['GPU', h('section.set-sec', { 'aria-labelledby': 'h-gpu' },
+    h('h2', { id: 'h-gpu' }, 'GPU'),
+    h('div.keys.idle-row', field('Idle timeout', idle), idleMsg, idleErr))],
+  keys: ['API keys', h('section.set-sec', { 'aria-labelledby': 'h-keys' },
+    h('h2', { id: 'h-keys' }, 'API keys'),
+    h('form.keys.key-form', { onsubmit: onCreateKey }, field('Name', keyName), h('button.key', { type: 'submit' }, 'Create key')),
+    secretSlot,
+    keyErr,
+    h('table.tbl.keylist', h('thead', h('tr', h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Created'), h('th.act', h('span.sr', 'Actions')))), keyBody))],
+};
+
+const nav = h('nav.set-nav', { 'aria-label': 'Settings' },
   h('h1', 'Settings'),
-  h('div.cols',
-    h('section.stack-v', { 'aria-labelledby': 'h-credits' },
-      h('header.keys', h('h2', { id: 'h-credits' }, 'Credits'), balance),
-      packs,
-      creditErr,
-      h('table.tbl.ledger', h('thead', h('tr', h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Kind'), h('th.n', { scope: 'col' }, 'Credits'))), ledger)),
-    h('div.stack-v',
-      h('section.stack-v', { 'aria-labelledby': 'h-keys' },
-        h('h2', { id: 'h-keys' }, 'API keys'),
-        h('form.keys', { onsubmit: onCreateKey }, field('Name', keyName), h('button.key', { type: 'submit', style: { alignSelf: 'end' } }, 'Create key')),
-        secretSlot,
-        keyErr,
-        h('table.tbl.keylist', h('thead', h('tr', h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Created'), h('th.act', h('span.sr', 'Actions')))), keyBody)),
-      h('section.stack-v', { 'aria-labelledby': 'h-idle', style: { marginTop: '24px' } },
-        h('h2', { id: 'h-idle' }, 'GPU'),
-        h('div.keys', field('Idle timeout', idle), idleMsg, idleErr)))),
-);
+  h('ul', ...Object.entries(SECTIONS).map(([id, [label]]) => h('li', h('a', { href: `#${id}`, 'data-s': id }, label)))));
+const body = h('div.set-body');
+main.append(nav, body);
+
+function route() {
+  const id = location.hash.slice(1);
+  const cur = SECTIONS[id] ? id : 'credits';
+  for (const a of nav.querySelectorAll('a')) {
+    if (a.dataset.s === cur) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  body.replaceChildren(SECTIONS[cur][1]);
+  document.title = `${SECTIONS[cur][0]} | Settings | OMP`;
+}
+window.addEventListener('hashchange', route);
+route();
 
 async function loadCredits() {
   try {
     const c = await api.getCredits();
-    balance.querySelector('.v').textContent = fmt(c.credits ?? c.balance);
+    const n = c.credits ?? c.balance;
+    balance.textContent = fmt(n);
+    left.textContent = typeof n === 'number' ? duration(n / (c.credits_per_second || 1)) : '--';
     clear(packs);
     for (const p of listOf(c.packs, 'packs')) {
-      const label = `${fmt(p.credits)} credits`;
-      const price = p.price_cents != null ? money(p.price_cents, p.currency) : '';
-      const b = h('button.key', { type: 'button', 'data-pack': p.id }, label, price ? h('span.muted', price) : null);
+      const cents = p.price_cents ?? p.price;
+      const price = p.price_label || (cents != null ? money(cents, p.currency) : '');
+      const b = h('button.key.pack', { type: 'button', 'data-pack': p.id }, h('span.pack-n', fmt(p.credits)), h('span.pack-u', 'credits'), price ? h('span.pack-p', price) : null);
       b.addEventListener('click', () => busy(b, async () => {
         creditErr.textContent = '';
         try {
@@ -82,7 +108,7 @@ async function loadKeys() {
     clear(keyBody);
     for (const k of listOf(await api.listKeys(), 'keys')) {
       keyBody.append(h('tr',
-        h('td', k.name || k.id),
+        h('td', k.name || k.id || k.kid),
         h('td.muted', when(k.created)),
         h('td.act', confirmIcon('trash', 'Revoke', async () => {
           try { await api.deleteKey(k.id || k.kid); loadKeys(); } catch (e) { keyErr.textContent = e.message; }

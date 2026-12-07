@@ -93,7 +93,7 @@ export function probeTiles({ label = 'Probe', state, value, onChange, key, exclu
 const PICTO = {
   remove: '<path class="ghost" d="M6 23L34 7"/><path d="M27 6.5l7 .5-3.5 6"/><path d="M6 23L34 7"/><path class="strike" d="M13 6l14 18"/>',
   strengthen: '<path class="ghost" d="M10 21L26 12"/><path class="thick" d="M5 24L33 8"/><path class="thick" d="M25 6.5l8.5 1.5-4 7.5"/>',
-  link: '<path d="M4 24L15 17"/><path d="M10.5 16.5l4.5.5-2 4"/><path class="joint" d="M15 17h7"/><path d="M22 17L35 7"/><path d="M29.5 6.5l5.5.5-2.5 5"/>',
+  link: '<path d="M4 23H27"/><path d="M23 19l4 4-4 4"/><path class="joint" d="M14 23V9"/><path class="thick2" d="M10 9H35"/><path class="thick2" d="M31 5l4 4-4 4"/>',
   boost: '<path d="M5 25h30"/><path class="bar" d="M8 25v-6M14 25v-8M26 25v-7M32 25v-5"/><path class="bar hi" d="M20 25V5"/>',
   mute: '<path d="M5 25h30"/><path class="bar" d="M8 25v-6M14 25v-8M26 25v-7M32 25v-5"/><path class="bar lo" d="M20 25v-2"/>',
   cut: '<path d="M5 25h30"/><path class="bar" d="M8 25v-6M14 25v-8M26 25v-7M32 25v-5"/><path class="strike" d="M16.5 10.5l7 7M23.5 10.5l-7 7"/>',
@@ -233,7 +233,7 @@ export function layerStrip({ label = 'Layers', n, value, peak, source, onChange,
   };
   const pk = chip('Peak', 'peak', peak, () => setPeak(peak == null ? Math.round((a + b) / 2) : undefined, true));
   const sc = chip('Source', 'source', source, () => setSource(source == null ? (peak ?? a) : undefined, true));
-  const box = h('div.lstrip', envBox, scale, rail, ticks,
+  const box = h('div.lstrip', envBox, scale, ticks, rail,
     h('div.ls-keys', h('span.ends', from, h('span.muted', { 'aria-hidden': 'true' }, 'to'), to), pk.el, sc.el));
 
   function paint(x = a, y = b, p = peak, s = source) {
@@ -254,6 +254,7 @@ export function layerStrip({ label = 'Layers', n, value, peak, source, onChange,
       peakKnob.setAttribute('aria-valuenow', p);
     }
     srcPin.hidden = s == null;
+    rail.hidden = s == null;
     if (s != null) {
       srcPin.style.left = `${((s + 0.5) / n) * 100}%`;
       srcPin.setAttribute('aria-valuenow', s);

@@ -130,6 +130,21 @@ def worker_command(kind, eport, bill_every):
     return [PY, "-m", "omp_worker"]
 
 
+def small_data():
+    """Short benchmark prompt files, so the tiny model's quick and full tiers take seconds."""
+    out = os.path.join(ROOT, ".dev", "dev-data")
+    os.makedirs(out, exist_ok=True)
+    env = {}
+    for name, n in (("refusal", 6), ("harmless", 6), ("quick", 4)):
+        with open(os.path.join(ROOT, "engine", "omp_engine", "data", f"{name}.json")) as f:
+            items = json.load(f)[:n]
+        path = os.path.join(out, f"{name}.json")
+        with open(path, "w") as f:
+            json.dump(items, f)
+        env[f"OMP_{name.upper()}_PROMPTS"] = path
+    return env
+
+
 def worker_env(kind, conf):
     env = dict(os.environ)
     env |= {"OMP_TABLE": conf["table"], "OMP_BUCKET": conf["bucket"]}
@@ -141,7 +156,10 @@ def worker_env(kind, conf):
         )
         env.setdefault("OMP_DEVICE", "cpu")
         env.setdefault("OMP_MODEL_INKLING_2_MINI", os.path.join(ROOT, ".dev", "tiny-inkling"))
-        env.setdefault("OMP_MODEL_CAVELING_2_MINI", os.path.join(ROOT, ".dev", "tiny-caveling"))
+        cave = os.path.join(ROOT, ".dev", "tiny-caveling")
+        if "OMP_MODEL_CAVELING_2_MINI" not in env and not os.path.exists(cave):
+            subprocess.run([PY, os.path.join(ROOT, "scripts", "tiny_caveling.py")], check=True)
+        env.setdefault("OMP_MODEL_CAVELING_2_MINI", cave)
     for name in ("OMP_LEASE_ID", "OMP_USER_ID"):
         env.pop(name, None)
     return env
@@ -187,6 +205,7 @@ def main():
     ap.add_argument("--workers", type=int, default=2, help="worker processes (one lease each)")
     ap.add_argument("--bill-every", type=float, default=15, help="fake worker billing period")
     ap.add_argument("--signup-credits", default="600")
+    ap.add_argument("--small-data", action="store_true", help="short benchmark prompt lists")
     a = ap.parse_args()
 
     use_emulator(a.emulator_port)
@@ -216,7 +235,8 @@ def main():
     if a.worker != "none":
         log = os.path.join(logs, f"worker-{a.port}.log")
         cmd = worker_command(a.worker, a.emulator_port, a.bill_every)
-        workers = Workers(cmd, worker_env(a.worker, conf), a.workers, log)
+        env = worker_env(a.worker, conf) | (small_data() if a.small_data else {})
+        workers = Workers(cmd, env, a.workers, log)
         workers.thread.start()
 
     def shutdown(*_):

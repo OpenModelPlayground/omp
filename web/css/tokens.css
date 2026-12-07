@@ -28,6 +28,7 @@
 
   --r: 3px;
   --r-pill: 999px;
+  --r-lg: 16px; /* trial composer and message bubble only */
 
   --panel: #d6dadd;
   --surface: #f3f5f6;

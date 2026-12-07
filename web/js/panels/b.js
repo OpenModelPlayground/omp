@@ -154,7 +154,16 @@ export function mount(el, ctx) {
     h('span.u', 'layer'), readLayer, h('span.u', 'apart'), readOrig, readArrow, readEdit);
   const peakKey = h('button.key.sm', { type: 'button', 'data-k': 'b-peak', 'aria-pressed': 'false' }, 'Peak');
   const srcKey = h('button.key.sm', { type: 'button', 'data-k': 'b-src', 'aria-pressed': 'false' }, 'Source');
-  const measure = h('button.key.sm', { type: 'button', 'data-k': 'b-measure', title: 'Measure', 'aria-label': 'Measure' }, icon('run'), 'Measure');
+  const measureLbl = h('span.lbl', 'Measure');
+  const measure = h('button.key.sm', { type: 'button', 'data-k': 'b-measure', title: 'Measure', 'aria-label': 'Measure' }, icon('run'), measureLbl);
+  const measureState = (running) => {
+    const name = running ? 'Stop' : 'Measure';
+    if (measureLbl.textContent === name) return;
+    measureLbl.textContent = name;
+    measure.title = name;
+    measure.setAttribute('aria-label', name);
+    measure.firstChild.replaceWith(icon(running ? 'stop' : 'run'));
+  };
   const watchSlot = h('div.pb-watch');
   const errEl = h('span.err', { role: 'alert' });
   const head = h('div.pb-head', watchSlot, readout, h('span.grow'), errEl, peakKey, srcKey, measure);
@@ -453,6 +462,7 @@ export function mount(el, ctx) {
     if (!prog) return;
     plot.classList.toggle('busy', f !== null);
     measure.toggleAttribute('aria-busy', f !== null);
+    measureState(f !== null);
     if (f === null) measure.style.removeProperty('--p');
     else if (f > 0) measure.style.setProperty('--p', f);
     prog.classList.toggle('known', f > 0);

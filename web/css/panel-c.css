@@ -18,6 +18,7 @@
   border-right: 1px solid var(--line);
   box-shadow: 1px 0 0 #fff;
   scrollbar-width: thin;
+  container-type: inline-size;
 }
 .pc-strip .editor { padding: var(--s-3) var(--s-4) var(--s-5); max-width: none; }
 .pc-strip .ed-head { gap: var(--s-2); padding-bottom: var(--s-2); margin-bottom: var(--s-3); flex-wrap: wrap; }
@@ -47,6 +48,20 @@
 .pc-strip .chart-box { display: flex; }
 .pc-strip .chart { width: 100%; }
 .pc-strip .probe-res .keys { gap: 6px; }
+.pc-strip .inst-pair, .pc-strip .inst-pair > .field.row,
+.pc-strip .inst-pair > .field.row + .field.row { grid-template-columns: minmax(0, 1fr); }
+.pc-strip .fader { grid-template-columns: minmax(0, 1fr) auto; }
+.pc-strip .blend { grid-template-columns: minmax(0, 1fr) auto; }
+.pc-strip .xbox { gap: var(--s-2); }
+.pc-strip .xwrap { flex: 1; min-width: 0; }
+.pc-strip .xgrid { flex: 1; grid-template-columns: repeat(var(--cols, 16), minmax(0, 1fr)); grid-auto-rows: auto; }
+.pc-strip .xcell { width: auto; height: auto; aspect-ratio: 1; }
+.pc-strip .xrows { grid-auto-rows: auto; }
+.pc-strip .tiles { gap: 6px; }
+.pc-strip .tdiagram { max-width: 100%; }
+.pc-strip .tblock { min-width: 0; flex: 1 1 auto; padding: 0 10px; }
+.pc-strip .td-wire { min-width: 10px; flex: 0 1 18px; }
+.pc-strip .pictos { gap: 6px; }
 
 /* Reading side */
 .pc-read {
@@ -92,8 +107,8 @@ input.pc-input:focus-visible { box-shadow: none; border: 0; }
   padding: 0 var(--pc-pad) var(--s-3) var(--s-3);
   min-width: 0;
 }
-.pc.no-strip .pc-sub { padding-left: var(--pc-pad); }
-.pc-sub .err { flex: none; }
+.pc.no-strip .pc-sub, .pc.no-strip .pc-sheet { padding-left: var(--pc-pad); }
+.pc-err { display: block; padding-top: var(--s-3); }
 .pc-chips {
   flex: 1; min-width: 0;
   display: grid; gap: 6px;
@@ -118,7 +133,7 @@ input.pc-input:focus-visible { box-shadow: none; border: 0; }
 /* The facing pages */
 .pc-sheet {
   min-height: 0; overflow: auto;
-  padding: 0 var(--pc-pad) var(--s-7);
+  padding: 0 var(--pc-pad) var(--s-7) calc(var(--s-3) + 36px);
   border-top: 1px solid var(--line);
   scrollbar-gutter: stable;
 }
@@ -151,14 +166,16 @@ input.pc-input:focus-visible { box-shadow: none; border: 0; }
   font-variant-numeric: proportional-nums;
   color: var(--muted);
   overflow-wrap: break-word;
-  hyphens: auto;
+  hyphens: manual;
   text-wrap: pretty;
   white-space: pre-wrap;
 }
 .pc-text p { margin: 0; }
 .pc-text p + p { margin-top: 0.75em; }
 .pc-text.raw { color: var(--fg); }
-.pc-text ins, .pc-text del { text-decoration: none; color: var(--fg); }
+.pc-text ins, .pc-text del { text-decoration: none; color: var(--fg); font-weight: 500; }
+.pc-text.apart { color: var(--fg); }
+.pc-text.apart ins, .pc-text.apart del { font-weight: 400; }
 .pc-edit.stale .pc-text { opacity: 0.38; }
 
 /* Shift shading. More likely: a key-blue band that rises from the descender line;

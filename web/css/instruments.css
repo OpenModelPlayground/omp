@@ -26,7 +26,7 @@
 /* Probe tiles: the probe's separation by layer, in a readout window */
 .tiles { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .tile {
-  display: grid; gap: 5px; width: 104px; padding: 4px 4px 6px;
+  display: grid; gap: 5px; width: 92px; padding: 4px 4px 6px;
   background: var(--surface); border: 1px solid var(--line); border-bottom: 2px solid var(--edge);
   border-radius: var(--r); cursor: pointer; text-align: left; color: var(--fg);
 }
@@ -55,6 +55,7 @@
 .picto .thick { stroke-width: 4; }
 .picto .strike { stroke: var(--fg); stroke-width: 2.25; }
 .picto .joint { stroke-dasharray: 2 2; }
+.picto .thick2 { stroke-width: 2.5; }
 .picto .bar { stroke-width: 3.5; }
 .picto .bar.hi, .picto .bar.lo { stroke: var(--fg); }
 .picto-key[aria-checked="true"] { background: var(--bezel); border-color: #0b0e10; color: var(--accent-fg); box-shadow: inset 0 1px 0 #0b0e10; }
@@ -106,7 +107,7 @@
 .lstrip .ls-scale i:hover { background: var(--edge); }
 .lstrip .ls-scale i.on:hover { background: var(--accent); }
 .lstrip .ls-scale i.src { box-shadow: inset 0 -4px 0 var(--lit); }
-.ls-rail { position: relative; height: 22px; cursor: pointer; touch-action: none; background: linear-gradient(var(--line), var(--line)) 0 10px / 100% 1px no-repeat; }
+.ls-rail { position: relative; height: 22px; margin-top: 2px; cursor: pointer; touch-action: none; background: linear-gradient(var(--line), var(--line)) 0 10px / 100% 1px no-repeat; }
 .ls-src { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; display: grid; place-items: center; background: var(--bezel); border-radius: 2px; cursor: ew-resize; }
 .ls-src::before { content: ""; position: absolute; top: -5px; left: 7px; width: 2px; height: 5px; background: var(--bezel); }
 .ls-src-tag { font: 600 11px/1 var(--font-mono); color: var(--lit); }
@@ -219,7 +220,7 @@ button.bl-name svg { width: 14px; height: 14px; }
 .bm { width: 100%; border-collapse: collapse; }
 .bm th, .bm td { padding: 0 10px; height: 36px; text-align: left; vertical-align: middle; }
 .bm thead th { height: 30px; font: 500 var(--t-sm)/1 var(--font-label); color: var(--muted); border-bottom: 1px solid var(--edge); }
-.bm thead th.bm-val { color: var(--fg); }
+.bm thead th.bm-val { color: var(--fg); font-size: var(--t-base); }
 .bm tbody + tbody tr.first > * { border-top: 1px solid var(--line); }
 .bm .bm-bench { width: 9.5em; }
 .bm .bm-measure { width: 7.5em; font: 500 var(--t-base)/1.2 var(--font-label); color: var(--fg); }
@@ -229,7 +230,7 @@ button.bl-name svg { width: 14px; height: 14px; }
 .bm-name { font: 600 var(--t-base)/1.2 var(--font-label); color: var(--fg); background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
 button.bm-name:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .bm-bench .err { display: block; font-size: var(--t-xs); }
-.bm-cell { display: grid; grid-template-columns: minmax(40px, 1fr) 5.5em; gap: 10px; align-items: center; max-width: 320px; }
+.bm-cell { display: grid; grid-template-columns: 5.5em minmax(40px, 1fr); gap: 10px; align-items: center; max-width: 340px; }
 .bm-track { position: relative; height: 12px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); border-radius: 2px; overflow: hidden; }
 .bm-fill { position: absolute; inset: 0; transform-origin: left; }
 .bm-track.orig .bm-fill { background: var(--edge); }
@@ -242,9 +243,13 @@ button.bm-name:hover { color: var(--accent); text-decoration: underline; text-un
 .bm-tag.bad { color: var(--err); }
 .bm-tag.plain { color: var(--fg); }
 .bm-tag.same { color: var(--muted); }
-@container (max-width: 640px) {
+@container (max-width: 820px) {
+  .bm th, .bm td { padding: 0 6px; }
   .bm .bm-bench { width: 7em; }
-  .bm-cell { grid-template-columns: minmax(24px, 1fr) 4.5em; }
+  .bm .bm-measure { width: 6em; }
+  .bm .bm-verdict { width: 5.5em; }
+  .bm-cell { grid-template-columns: 4.5em minmax(32px, 1fr); gap: 6px; }
+  .bm .bm-run .key { padding: 0 8px; }
 }
 
 /* Side panel: benchmarks section */

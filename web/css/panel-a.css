@@ -130,7 +130,12 @@
 
 /* Fields and try-it beside the column */
 .pa-right { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
-.pa-ctl { overflow: auto; min-height: 0; padding: var(--s-3) var(--s-5) var(--s-4) var(--s-5); }
+.pa-ctl { overflow: auto; min-height: 0; padding: var(--s-3) var(--s-5) var(--s-4) var(--s-5); container: pa-ctl / inline-size; }
+@container pa-ctl (max-width: 380px) {
+  .pa-ctl .field.row { grid-template-columns: 5.5em minmax(0, 1fr); gap: var(--s-2); }
+  .pa-ctl .seg button { padding: 0 8px; }
+  .pa-gl { margin-right: 4px; }
+}
 .pa-ed { max-width: 560px; }
 .pa-head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-3); margin-bottom: var(--s-3); border-bottom: 1px solid var(--line); }
 .pa-head h2 { font-size: var(--t-lg); }
@@ -158,8 +163,8 @@
 .pa-try .reply { min-height: 56px; max-height: 140px; }
 
 /* A short panel: fields and try-it scroll together, so no field is squeezed. */
-.pa.short .pa-right { grid-template-rows: auto auto; overflow: auto; align-content: start; }
-.pa.short .pa-ctl { overflow: visible; }
+.pa.short .pa-right { display: block; overflow: auto; background: var(--panel); }
+.pa.short .pa-ctl { overflow: visible; background: var(--surface); }
 
 @container (max-width: 760px) {
   .pa-ctl { padding: var(--s-3) var(--s-4); }

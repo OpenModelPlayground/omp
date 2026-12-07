@@ -236,8 +236,22 @@ def chat(ctx: Context, data: dict) -> dict:
     return {"text": text[:MAX_TEXT]}
 
 
-def _short(step: dict) -> dict:
-    return {k: v[:4000] if isinstance(v, str) else v for k, v in step.items()}
+def _short(value, limit: int):
+    if isinstance(value, str):
+        return value[:limit]
+    if isinstance(value, dict):
+        return {k: _short(v, limit) for k, v in value.items()}
+    return value
+
+
+def _steps(steps: list[dict]) -> list[dict]:
+    """Agent steps trimmed until they fit a job item (tool calls carry model-written arguments,
+    and web pages or program output come back in results)."""
+    for limit in (4000, 1000, 200):
+        out = [_short(x, limit) for x in steps]
+        if len(json.dumps(out)) <= MAX_RESULT // 2:
+            break
+    return out
 
 
 def agent(ctx: Context, data: dict) -> dict:
@@ -247,11 +261,11 @@ def agent(ctx: Context, data: dict) -> dict:
     steps = engine_chat.agent(
         ctx.m,
         data["messages"],
-        on_step=lambda s: ctx.progress({"steps": [_short(x) for x in s]}),
+        on_step=lambda s: ctx.progress({"steps": _steps(s)}),
         should_stop=ctx.should_stop,
         max_tokens=min(int(data.get("max_tokens") or 256), 1024),
     )
-    return {"steps": [_short(x) for x in steps]}
+    return {"steps": _steps(steps)}
 
 
 def tune(ctx: Context, data: dict) -> dict:

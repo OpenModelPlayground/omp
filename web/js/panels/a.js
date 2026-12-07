@@ -423,7 +423,7 @@ export function mount(el, ctx) {
     const cols = 8;
     const rows = Math.ceil(E / cols);
     const avail = g.bottom - g.top - 28;
-    const cs = clamp(Math.floor(avail / rows) - 2, 10, 18);
+    const cs = clamp(Math.floor(avail / rows) - 2, 10, root.clientWidth > 860 ? 18 : 15);
     const gh = rows * (cs + 2);
     const [a, b] = rangeOf(e);
     const mid = (g.yOf(a) + g.yOf(b) + g.slabH) / 2;
@@ -692,7 +692,7 @@ export function mount(el, ctx) {
     const hist = Array.isArray(p.hist) ? p.hist[l] : p.hist?.[l] ?? p.hist?.[String(l)];
     histBox.replaceChildren(
       h('div.keys', h('span.readout.sm', h('span.u', 'layer'), h('span.v', String(l)), h('span.u', 'sep'), h('span.v', fmt(sep[l])))),
-      hist ? C.histChart({ hist }) : null);
+      ...(hist ? [C.histChart({ hist })] : []));
   }
 
   function head(e) {

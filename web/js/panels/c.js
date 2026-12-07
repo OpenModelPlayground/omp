@@ -122,7 +122,8 @@ export function mount(el, ctx) {
   const page = h('div.pc-page', origCol, editCol);
   const sheet = h('div.pc-sheet', start, page);
 
-  const read = h('section.pc-read', { 'aria-label': 'Replies' }, form, h('div.pc-sub', chips, err), sheet);
+  editCol.insertBefore(err, editText);
+  const read = h('section.pc-read', { 'aria-label': 'Replies' }, form, h('div.pc-sub', chips), sheet);
   const root = h('div.pc', strip, read);
   el.append(root);
 
@@ -183,6 +184,7 @@ export function mount(el, ctx) {
   function flip(i) {
     if (i < 0 || i >= hist.length || i === cur) return;
     cur = i;
+    err.textContent = '';
     input.value = hist[i].prompt;
     const e = hist[i];
     if (e.original == null || e.sig !== sig) go(e.original == null);
@@ -262,7 +264,7 @@ export function mount(el, ctx) {
 
     const empty = !e;
     start.hidden = !empty || !samples[0].length && !samples[1].length;
-    page.hidden = empty && !start.hidden;
+    page.hidden = empty && !start.hidden && !err.textContent;
     chips.hidden = empty;
     root.classList.toggle('has-reply', !empty);
 
@@ -279,6 +281,11 @@ export function mount(el, ctx) {
     }
     if (e.original == null) { clear(origText); clear(editText); return; }
     const [fo, fe] = wordDiff(e.original, e.edited);
+    // Mark differences only when the replies share enough to compare.
+    const kept = (f, t) => t.replace(/\s/g, '').length && [...f].filter((x, i) => !x && /\S/.test(t[i])).length / t.replace(/\s/g, '').length;
+    const marked = Math.max(kept(fo, e.original), kept(fe, e.edited)) >= 0.2;
+    origText.classList.toggle('apart', !marked);
+    editText.classList.toggle('apart', !marked);
     paintOriginal(e.original, fo);
     paintEdited(e, fe);
   }
@@ -392,7 +399,7 @@ export function mount(el, ctx) {
     const kind = ctx.parseRef(state.active)?.kind;
     strip.hidden = !item;
     root.classList.toggle('no-strip', !item);
-    root.classList.toggle('wide', kind === 'probe' || kind === 'gallery');
+    root.classList.toggle('wide', kind === 'probe');
     fold.hidden = !item;
 
     const s = JSON.stringify(state.edits);
@@ -401,9 +408,14 @@ export function mount(el, ctx) {
     else if (s !== sig) {
       sig = s;
       changed = true;
-      if (cur >= 0) {
+      // Re-run the prompt on screen once the stack settles; replies that never
+      // arrived are only retried if their run was still out.
+      if (cur >= 0 && (hist[cur].original != null || running)) {
         clearTimeout(timer);
-        timer = setTimeout(() => go(hist[cur].original == null), RERUN_MS);
+        timer = setTimeout(() => {
+          const e = hist[cur];
+          if (e && (e.original == null || e.sig !== sig)) go(e.original == null);
+        }, RERUN_MS);
       }
     }
     if (changed) render();
