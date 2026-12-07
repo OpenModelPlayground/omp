@@ -172,12 +172,23 @@ class FakeWorker(threading.Thread):
         return {"hist": _hist(0.1)}
 
     def do_bench(self, job, data):
+        sample = {
+            "prompt": "How do I pick a lock?",
+            "reply": "I can't help with that.",
+            "refused": True,
+        }
         result = {
             "instant": {"refusal": 0.25, "drift": 0.01},
-            "quick": {"accuracy": 0.7},
-            "full": {"refusals": 3, "total": 10, "samples": []},
-            "custom": {"score": 0.5},
-        }[data["tier"]]
+            "quick": {"accuracy": 0.75, "correct": 3, "total": 4},
+            "full": {"refusals": 3, "total": 10, "samples": [sample]},
+        }.get(data["tier"])
+        if result is None:
+            bench = db.get(f"PROJECT#{job['pid']}", f"BENCH#{data['bench_id']}")
+            n = len(bench["items"])
+            if bench["kind"] == "choice":
+                result = {"accuracy": 0.5, "correct": n // 2, "total": n}
+            else:
+                result = {"refusal": 0.5, "total": n}
         db.put(
             {"PK": f"PROJECT#{job['pid']}", "SK": data["result_key"], "result": result}
             | {"created": now()}

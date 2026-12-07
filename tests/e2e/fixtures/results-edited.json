@@ -1,17 +1,22 @@
 {
+ "fp": "9f1c2ab04de37710",
  "results": [
   {
    "tier": "instant",
    "result": {
     "refusal": 0.08,
     "drift": 0.041
-   }
+   },
+   "created": 1765114800
   },
   {
    "tier": "quick",
    "result": {
-    "accuracy": 0.712
-   }
+    "accuracy": 0.712,
+    "correct": 43,
+    "total": 60
+   },
+   "created": 1765114800
   }
  ]
 }

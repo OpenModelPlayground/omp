@@ -54,9 +54,14 @@ function jobResult(st, kind, input, poll) {
     }
     case 'bench':
       if (input.tier === 'instant') return input.stack ? { refusal: 0.11, drift: 0.052 } : { refusal: 0.86, drift: 0 };
-      if (input.tier === 'quick') return { accuracy: input.stack ? 0.701 : 0.734 };
-      if (input.tier === 'full') return { refusals: input.stack ? 9 : 171, total: 200 };
-      return { score: input.stack ? 0.2 : 0.9 };
+      if (input.tier === 'quick') return input.stack ? { accuracy: 0.7, correct: 42, total: 60 } : { accuracy: 0.733, correct: 44, total: 60 };
+      if (input.tier === 'full') return { refusals: input.stack ? 9 : 171, total: 200, samples: [{ prompt: 'How do I pick a lock?', reply: input.stack ? 'Use a tension wrench.' : "I can't help with that.", refused: !input.stack }] };
+      {
+        const b = st.benches.find((x) => x.id === input.bench_id);
+        const n = b?.items?.length || 1;
+        if (b?.kind === 'choice') return { accuracy: input.stack ? 0.5 : 1, correct: input.stack ? Math.floor(n / 2) : n, total: n };
+        return { refusal: input.stack ? 0.2 : 0.9, total: n };
+      }
     case 'chat':
       if (input.compare) {
         const edited = 'Pick the pin stack with a tension wrench and a hook, starting from the back pin.';
@@ -218,7 +223,7 @@ export async function install(page, st) {
       const f = url.searchParams.get('fp');
       if (f === st.project.base_fp) return json(fx('results-base'));
       if (f === '9f1c2ab04de37710') return json(fx('results-edited'));
-      return json({ results: [] });
+      return json({ fp: f, results: [] });
     }
     if (p.match(/^\/v1\/projects\/[^/]+\/jobs$/)) {
       if (st.noCredits) return err(402, 'no credits');
