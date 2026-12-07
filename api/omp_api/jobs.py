@@ -73,15 +73,15 @@ def stack_info(pid, model, text, strict=True):
     try:
         doc = omp_stack.parse(text)
     except omp_stack.StackError as err:
-        raise ApiError(400, f"stack: {err}") from None
+        raise ApiError(400, f"edits: {err}") from None
     if doc["model"] != model:
-        raise ApiError(400, "stack: model does not match the project")
+        raise ApiError(400, "edits: model does not match the project")
     fps = {}
     for ref in omp_stack.probes(doc):
         fps[ref] = probe_fp(pid, ref)
         if fps[ref] is None:
             if strict:
-                raise ApiError(400, f"stack: unknown probe {ref}")
+                raise ApiError(400, f"edits: unknown probe {ref}")
             fps[ref] = ""
     return doc, omp_stack.fingerprint(doc, fps)
 
@@ -104,7 +104,7 @@ def check_input(pid, project, kind, data, strict=True):
             raise ApiError(400, "probe needs positive and negative prompts")
     if data.get("stack", "") == "":
         if kind in ("tune", "export"):
-            raise ApiError(400, "stack: must not be empty")
+            raise ApiError(400, "edits: must not be empty")
         doc = omp_stack.parse(omp_stack.empty(project["model"]))
         fp = omp_stack.fingerprint(doc)
     else:
@@ -113,7 +113,7 @@ def check_input(pid, project, kind, data, strict=True):
     if kind == "tune":
         edit = next((e for e in doc["edit"] if e["id"] == data["edit_id"]), None)
         if not edit or edit["type"] != "direction":
-            raise ApiError(400, "edit_id: not a direction edit in the stack")
+            raise ApiError(400, "edit_id: not a direction edit in these edits")
     if kind == "bench":
         if data["tier"] == "custom":
             bench_id = data.get("bench_id")

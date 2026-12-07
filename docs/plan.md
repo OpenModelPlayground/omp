@@ -2,7 +2,7 @@
 
 OpenModelPlayground is a web playground for changing how an open-weight model behaves without training it. The test model is Inkling 2 Mini; Caveling 2 Mini is the second model for merges.
 
-A **stack** is the list of edits applied to the untouched original weights (the UI calls it "Edits"). Edits apply in a fixed order by type, so their order in the list does not matter. There are four edit types: direction, expert, structure and merge. **Probes** find directions. **Benchmarks** show what a stack did.
+A project holds a list of **edits** applied to the untouched original weights. Edits apply in a fixed order by type, so their order in the list does not matter. There are four edit types: direction, expert, structure and merge. **Probes** find directions. **Benchmarks** show what the edits did.
 
 ## What a person can do
 

@@ -84,7 +84,7 @@ function splitter(which, label) {
   return s;
 }
 
-const side = h('aside.side', { 'aria-label': 'Stack and probes' });
+const side = h('aside.side', { 'aria-label': 'Edits and probes' });
 const tabs = h('div.tabs.main-tabs', { role: 'tablist', 'aria-label': 'Open items' });
 const tools = h('div.tab-tools');
 const variantEl = h('div.variant');
@@ -182,7 +182,7 @@ const ctx = {
 /* ---------- tabs ---------- */
 
 function tabLabel(state, ref) {
-  if (ref === 'toml') return ['text', 'Stack text'];
+  if (ref === 'toml') return ['text', 'Edits text'];
   const r = parseRef(ref);
   const item = E.itemFor(state, ref);
   if (!item) return [r.kind === 'edit' ? 'direction' : r.kind === 'bench' ? 'bench' : 'probe', r.id];
@@ -217,7 +217,7 @@ function renderTabs(state) {
 }
 
 tools.append(
-  iconKey('text', 'Stack text', () => store.open('toml')),
+  iconKey('text', 'Edits text', () => store.open('toml')),
   iconKey('export', 'Export', () => { bottom?.show('exports'); bottomEl.querySelector('#ex-name')?.focus(); }),
 );
 

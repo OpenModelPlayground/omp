@@ -3,7 +3,7 @@ import { h, key, busy } from '../ui.js';
 // Text view of the stack: shows the TOML from the API; Apply sends it back.
 export function mountToml(el, ctx) {
   const { store } = ctx;
-  const ta = h('textarea.toml', { spellcheck: false, 'aria-label': 'Stack text', autocapitalize: 'off', autocomplete: 'off', wrap: 'off' });
+  const ta = h('textarea.toml', { spellcheck: false, 'aria-label': 'Edits text', autocapitalize: 'off', autocomplete: 'off', wrap: 'off' });
   const err = h('span.err', { role: 'alert' });
   const apply = key('Apply', null, 'primary');
   const reload = key('Reload', async () => {
@@ -33,7 +33,7 @@ export function mountToml(el, ctx) {
       ta.setAttribute('aria-invalid', 'true');
     }
   }));
-  el.append(h('section.toml-view', { 'aria-label': 'Stack text' }, h('div.keys.toml-bar', apply, reload, err), ta));
+  el.append(h('section.toml-view', { 'aria-label': 'Edits text' }, h('div.keys.toml-bar', apply, reload, err), ta));
 
   function update(state, force) {
     const text = state.project?.stack ?? '';

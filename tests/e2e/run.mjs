@@ -447,7 +447,7 @@ test('project toml', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
   await page.waitForSelector('.stack-list .srow');
-  await page.click('button[aria-label="Stack text"]');
+  await page.click('button[aria-label="Edits text"]');
   await page.waitForFunction(() => /\[\[edit\]\]/.test(document.querySelector('textarea.toml').value));
   await shot(page, 'ide-toml');
   await page.fill('textarea.toml', 'model = "inkling-2-mini"\n[[edit]]\nid = "e1"');

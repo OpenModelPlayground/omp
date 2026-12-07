@@ -20,7 +20,7 @@ export function mountTrial(el, ctx) {
   const log = h('div.tr-log', { role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   const scroller = h('div.tr-scroll', h('div.tr-col', log));
   const input = h('textarea', { id: 'trial-input', rows: 1, 'aria-label': 'Message', placeholder: 'Message', spellcheck: true });
-  const pickLabel = h('span', 'Current stack');
+  const pickLabel = h('span', 'Edited');
   const pick = h('button.cmp-pick', { type: 'button', id: 'trial-pick', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Model', onclick: openPicker }, pickLabel, icon('chevron'));
   const modeSeg = seg([['chat', 'Chat'], ['agent', 'Agent']], mode, (v) => { mode = v; }, 'Mode');
   modeSeg.classList.add('cmp-mode');
@@ -58,12 +58,12 @@ export function mountTrial(el, ctx) {
   async function loadModels() {
     try { exports = listOf(await api.listExports(pid), 'exports'); } catch { exports = []; }
     if (!options().some((o) => o.v === target)) target = 'stack';
-    pickLabel.textContent = options().find((o) => o.v === target)?.l || 'Current stack';
+    pickLabel.textContent = options().find((o) => o.v === target)?.l || 'Edited';
   }
 
   function options() {
     const ready = exports.filter((x) => !x.status || x.status === 'ready' || x.status === 'done');
-    return [{ v: 'stack', l: 'Current stack' }, { v: 'original', l: 'Original' }, ...ready.map((x) => ({ v: 'x:' + x.id, l: x.name || x.id }))];
+    return [{ v: 'stack', l: 'Edited' }, { v: 'original', l: 'Original' }, ...ready.map((x) => ({ v: 'x:' + x.id, l: x.name || x.id }))];
   }
 
   function openPicker() {

@@ -474,7 +474,7 @@ OPS = [
             {"name": NAME, "model": {"type": "string", "enum": list(omp_stack.MODELS)}},
             ["name"],
         ),
-        "Create a project with an empty stack (model defaults to inkling-2-mini).",
+        "Create a project with no edits (model defaults to inkling-2-mini).",
         status=201,
     ),
     Op(
@@ -483,7 +483,7 @@ OPS = [
         "/v1/projects/{pid}",
         get_project,
         obj(),
-        "Read a project: stack as TOML, edits as a list, and its fingerprint.",
+        "Read a project: its edits as TOML text (stack) and as a list (edits), and their fingerprint.",
     ),
     Op(
         "update_project",
@@ -491,7 +491,7 @@ OPS = [
         "/v1/projects/{pid}",
         update_project,
         obj({"name": NAME, "stack": jobs.STACK, "edits": EDITS}),
-        "Rename a project or replace its stack (TOML text) or its edits (list).",
+        "Rename a project or replace its edits, as TOML text (stack) or as a list (edits).",
     ),
     Op(
         "delete_project",
@@ -566,7 +566,7 @@ OPS = [
         "/v1/projects/{pid}/results",
         list_results,
         obj({"fp": {"type": "string", "pattern": "^[0-9a-f]{16}$"}}, ["fp"]),
-        "Cached benchmark results for a stack fingerprint.",
+        "Cached benchmark results for an edits fingerprint.",
     ),
     Op(
         "start_job",

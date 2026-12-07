@@ -75,7 +75,7 @@ def _check(name, value, kind):
 def validate(doc):
     """Check the shape of a parsed stack and return it normalised."""
     if not isinstance(doc, dict):
-        raise StackError("stack must be a table")
+        raise StackError("edits file must be a table")
     if doc.get("version", VERSION) != VERSION:
         raise StackError("unsupported version")
     model = doc.get("model")
@@ -127,7 +127,7 @@ def validate(doc):
 
 def parse(text):
     if len(text) > 100_000:
-        raise StackError("stack file too large")
+        raise StackError("edits file too large")
     try:
         doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
