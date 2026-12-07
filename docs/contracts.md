@@ -179,30 +179,30 @@ The API adds to a `bench` input `fp` and `result_key` (`RESULT#{fp}#{tier}`, wit
 
 ## HTTP API
 
-JSON in and out. Errors are `{"error": "short message"}` with a 4xx or 5xx status. `/v1/*` needs a Cognito access token in `Authorization: Bearer`. The Lambda checks the token with Cognito `GetUser` (API Gateway has one `$default` route and no authorizer). `/mcp` and `/serve/*` need an API key in the same header.
+JSON in and out. Lists come wrapped in an object named after the collection (`{projects: [...]}`, `{probes}`, `{benches}`, `{exports}`, `{keys}`, `{files}`); deletes return `{deleted: true}`. Times are integer Unix seconds. Errors are `{"error": "short message"}` with a 4xx or 5xx status. `/v1/*` needs a Cognito access token in `Authorization: Bearer`. The Lambda checks the token with Cognito `GetUser` (API Gateway has one `$default` route and no authorizer). `/mcp` and `/serve/*` need an API key in the same header.
 
 | Method and path | Does |
 |---|---|
-| `GET /v1/me` | profile, credits, lease summary (creates the profile and signup grant on first call) |
+| `GET /v1/me` | `{uid, name, email, credits, idle_timeout_s, created, lease}` (creates the profile and signup grant on first call; `name` starts as the Cognito `name` attribute) |
 | `PATCH /v1/me` | `name`, `idle_timeout_s` |
 | `DELETE /v1/me` | deletes the account and its data |
-| `GET, POST /v1/projects` | list, create (`name`, `model`) |
-| `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `stack` as TOML text, `edits` as the parsed list, and `fp`), update (`name`, and either `stack` or `edits`), delete |
-| `GET, POST /v1/projects/{pid}/probes` | list, create (`name`, `positive`, `negative`) |
+| `GET, POST /v1/projects` | list, create (`name`, `model`; `model` defaults to `inkling-2-mini`) |
+| `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `stack` as TOML text, `edits` as the parsed list, `fp`, and `base_fp`, the fingerprint of an empty stack for the model, under which original-model results are cached), update (`name`, and either `stack` or `edits`; returns the full project), delete |
+| `GET, POST /v1/projects/{pid}/probes` | list, create (`name`, `positive`, `negative`; the lists may be empty, but a probe job needs both non-empty) |
 | `PUT, DELETE /v1/projects/{pid}/probes/{id}` | replace, delete |
-| `GET, POST /v1/projects/{pid}/benches` | list, create |
-| `DELETE /v1/projects/{pid}/benches/{id}` | delete |
-| `GET /v1/projects/{pid}/results?fp=` | cached results for a fingerprint |
-| `POST /v1/projects/{pid}/jobs` | start a job |
-| `GET, DELETE /v1/jobs/{job_id}` | read, cancel |
+| `GET, POST /v1/projects/{pid}/benches` | list, create (`name`, `kind`, `items`: strings for `refusal`, `{question, choices, answer}` for `choice`) |
+| `PUT, DELETE /v1/projects/{pid}/benches/{id}` | replace, delete; both drop that benchmark's cached results |
+| `GET /v1/projects/{pid}/results?fp=` | cached results for a fingerprint: `{fp, results: [{tier, result, created}]}`, tier `custom:{bench_id}` for custom |
+| `POST /v1/projects/{pid}/jobs` | start a job: `201 {job_id, status, lease}`, or `200 {cached: true, result}` for a bench result already cached |
+| `GET, DELETE /v1/jobs/{job_id}` | read, cancel; both return `{job_id, pid, kind, status, progress, result?, error?, created}` |
 | `GET /v1/projects/{pid}/exports` | list |
 | `PATCH, DELETE /v1/projects/{pid}/exports/{id}` | `served` on or off, delete |
 | `GET /v1/projects/{pid}/exports/{id}/files` | short-lived download links |
-| `GET, DELETE /v1/lease` | read, stop the GPU |
-| `GET, POST /v1/keys`, `DELETE /v1/keys/{kid}` | API keys; the secret is shown once |
-| `GET /v1/credits` | balance, packs, recent ledger |
+| `GET, POST, DELETE /v1/lease` | read, start (same rules as job creation: 402, 429, worker launch), stop the GPU; all return `{lease: {lease_id, status, created, ready_at?, billed_until?, last_active?, ended?, reason?, stop?} or null}` |
+| `GET, POST /v1/keys`, `DELETE /v1/keys/{kid}` | API keys `{kid, name, created}`; `POST` also returns the secret once, in `key` |
+| `GET /v1/credits` | `{credits, packs: [{id, credits, price_cents}], ledger: [{kind, credits, ref, created}]}`, prices in US cents |
 | `POST /v1/credits/checkout` | `pack` → `{url}` for Stripe Checkout |
-| `GET /v1/gallery` | ready-made probes |
+| `GET /v1/gallery` | ready-made probes: `{probes: [{id: "gallery:<name>", name, positive, negative}]}` |
 | `POST /stripe/webhook` | Stripe events, signature checked |
 | `POST /mcp` | MCP over HTTP (JSON-RPC: `initialize`, `tools/list`, `tools/call`) |
 | `POST /serve/{pid}/{export_id}/chat/completions` | OpenAI-style chat for a served export |

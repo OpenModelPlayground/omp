@@ -26,9 +26,11 @@ RUN uv venv --python /usr/bin/python3.12 $VIRTUAL_ENV \
 COPY shared/ shared/
 COPY engine/ engine/
 COPY worker/ worker/
+COPY api/omp_api/gallery.json gallery.json
 
 ENV PYTHONPATH=/app/shared:/app/engine:/app/worker \
     HF_HOME=/home/omp/.cache/huggingface \
+    OMP_GALLERY_FILE=/app/gallery.json \
     OMP_DEVICE=cuda
 
 RUN useradd --create-home --uid 10001 omp
