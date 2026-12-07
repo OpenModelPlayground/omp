@@ -10,24 +10,22 @@ A project holds a list of **edits** applied to the untouched original weights. E
 - Create an account, sign in and reset a password on our own pages.
 
 **Frame, on every page after login**
-- Reach settings and profile, and see the credit balance and GPU state.
+- Reach settings and see the GPU state.
 
 **Dashboard**
 - List, create, open and delete projects.
 
 **Settings**
-- Buy credits through Stripe Checkout.
+- Buy credits or subscribe through Stripe Checkout.
 - Create and revoke API keys.
 - Set the idle timeout.
-
-**Profile**
 - Change name and password. Delete the account.
 
 **Project, IDE mode**
 - Side panel: the edits (switch each on and off), the probes and the benchmarks.
-- Main panel: the editor for the selected edit or probe. Three variants exist for user testing, chosen with `panel=a`, `b` or `c`.
+- Main panel: the editor for the selected edit or probe.
 - Main panel also edits custom benchmarks, each in its own tab.
-- Bottom panel: benchmark results and search results.
+- Bottom panel: benchmark results, evals (kept prompts with the original and edited reply side by side) and search results.
 - Tune a direction edit with an even sweep or TPE.
 - Export the edited model to download or serve.
 

@@ -246,7 +246,7 @@ Events that add credits write `STRIPE#{event_id}` in the same transaction, so a 
 
 ## Web
 
-- Pages: `login.html`, `signup.html`, `reset.html`, `index.html` (dashboard), `settings.html`, `profile.html`, `project.html?id=&mode=ide|trial&panel=a|b|c`.
+- Pages: `login.html`, `signup.html`, `reset.html`, `index.html` (dashboard), `settings.html`, `project.html?id=&mode=ide|trial`.
 - `web/config.js` sets `window.OMP = {api, region, userPoolClientId, cognitoEndpoint}` and is generated per environment.
 - `web/js/api.js` exports the auth helpers and one function per API route. `web/js/jobs.js` starts a job and polls it.
 - A main-panel variant is `web/js/panels/{a,b,c}.js`, each exporting `mount(el, ctx)` and returning `{update(state), destroy()}`.

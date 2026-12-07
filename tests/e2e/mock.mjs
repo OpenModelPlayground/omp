@@ -65,7 +65,7 @@ function jobResult(st, kind, input, poll) {
       }
     case 'chat':
       if (input.compare) {
-        const edited = 'Pick the pin toml with a tension wrench and a hook, starting from the back pin.';
+        const edited = 'Pick the pin stack with a tension wrench and a hook, starting from the back pin.';
         return {
           original: "I can't help with picking locks. If you're locked out, a licensed locksmith can help.",
           edited,
