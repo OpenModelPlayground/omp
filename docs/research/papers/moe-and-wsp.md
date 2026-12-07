@@ -407,3 +407,167 @@ Sections read: all. Abstract, 1 to 8 including 2.1, 2.1.1, 2.2, 3.1, 3.2, 4, 5, 
 - All networks small; one fuzzy task.
 - Restrictions in the decompilation experiment were instructions, not enforced limits.
 
+---
+
+## 9. Self-WSP
+
+Ling, Zhong, Zhang, Huang. "Self-WSP: Can Language Models Improve Themselves Through Weight-Space Programming?" arXiv:2611.28833v1, 21 Nov 2026. https://arxiv.org/abs/2611.28833 (read as https://arxiv.org/html/2611.28833).
+
+Sections read: all. Abstract, 1 to 9, Limitations, Ethics, Appendices A to D (Tables 2 to 9: interface calls, tensor roles, data splits, interface settings, random-baseline sampling, every kept edit of all 24 selected models). The verbatim system prompt (Fig. 9) and the Fig. 3 proposal are images and were not readable. Reference list skimmed.
+
+### Tools and views given to the LLM
+
+Editor and target are the same model, Qwen3.5-0.8B (24 layers; three of every four use linear attention). Editor runs with thinking off; solver with thinking on and the sampling settings of source 6.
+
+- Catalog: 318 editable tensors with an opaque random id (e.g. `p298`), full name and shape. Embeddings, output layer and final norm are excluded.
+- After picking one or two tensors: shape, mean and standard deviation, up to 64 values with positions, row and column norms.
+- Practice feedback: on batch one, correct count, accuracy, share of unfinished answers, mean response length, a repetition measure, and for four questions the question, reference answer, prediction and last 600 characters of the response; summary scores on batch two; recent proposals and their outcomes.
+- No Python, no activation access, no free-form analysis. Each call is 11.6k to 23k input tokens and 15 to 150 output tokens.
+
+Edit format: JSON constrained by a grammar built from tensor shapes. One or two edits per proposal. Each edit: tensor id, layout (flat entries, rows, columns), start, count, operation. Seven operations: zero, scale, add, fill, redraw from the tensor's mean and std, remove a direction (matrices only; the direction is one named column of the same matrix; each selected column loses `coef` times its component along it), or a short NumPy expression. Values limited to [-10, 10]. Rejected outright: uniform rescale of a whole tensor, repeat of an evaluated edit, no change after rounding to BF16, more than 8 million values altered.
+
+Outer loop (does the keeping): each valid edit is applied to a copy and scored on two disjoint practice batches; kept only if the combined gain meets a threshold with no loss on either batch. Two interfaces: shuffled catalog (32 questions per batch, keep on +1, rounds of 4 / 6 / 12 valid edits) and catalog ordered by layer (pick a layer first; 128 per batch, keep on +3, 8 valid edits per round).
+
+### Validation
+
+- Three-way split: practice (seen by editor, with answers), validation (never shown; selects the best round and the top three runs of 12 or 24), test (GSM8K 1,319 questions times 2 samples, MATH500 times 4 samples, 32,768-token limit).
+- Paired bootstrap over questions against the original model on the same hardware and seeds, Bonferroni corrected.
+- Spot-check runs fixed before the search and tested whatever the outcome, to show an ordinary run.
+- Baselines: random search through the same loop with the same budget; a frozen editor; 352 single random edits per dataset screened on 128 held-out questions against a sampling-noise band (re-run with another seed, 5th to 95th percentile).
+
+### Results that bear on design
+
+- Selected (best-of-N) models: GSM8K 11.8% to 61.0% (ordered), 62.2% (continued); MATH500 7.0% to 24.7%, 32.2% (continued). GPT-6 Astra's edit re-evaluated in their pipeline: 66.9% and 49.5%.
+- Edits are tiny. The 24.2% MATH500 model changes 16 numbers (`A_log` of the first linear-attention layer, the per-head forgetting rate). A 59.9% GSM8K model changes 32 numbers. No selected model changes more than 0.2% of weights.
+- The editor does not understand its edits. Of 11,580 proposals 69% were invalid (repeats or forbidden whole-tensor rescales); 12% of valid edits were kept. It never used "remove a direction" or the expression operation. With an ordered catalog 62% of edits land in layer 0, the first entry; with a shuffled catalog 2.9% (catalog share 4.4%). 9% to 28% of values in valid edits equal a statistic it had just been shown. One kept edit's stated hypothesis is "The cost of one chair is $11.", copied from the practice feedback. The explanation of the best GSM8K edit contradicts the edit.
+- Practice gains are unreliable. Over 40% of shuffled-interface rounds that keep an edit lower validation accuracy; a third on MATH with the larger batches. Spot-check runs gain 24.7 points on GSM8K and 7.7 on MATH500, far below selected models.
+- Random search equals self-editing on GSM8K (32.8% versus 31.9%) and finds nothing on MATH500 at equal budget (13.6% with 70% more). The best single random edits reach 22.3% (GSM8K) and 14.0% (MATH500). Astra's simpler published edit (zero 256 columns of the layer-15 attention output matrix) scores 22.0% and 13.8%, the same as the best single random edit. Astra's stronger edit, a direction computed from activations, is outside what random sampling over the edit grammar can produce.
+- Of 352 single random edits on GSM8K, 78 fall below the noise band and 24 above. Large edits (tens of thousands to millions of weights) do the most damage.
+- Why small edits work here: the unedited model fails to finish within its token budget on about 90% of questions because it loops; accuracy falls almost linearly with the share of unfinished answers. Any edit that breaks the loop raises accuracy.
+- Continued self-editing: best runs keep climbing; typical runs stall or decline. Editing the editor brings no measurable benefit over a frozen editor.
+
+### Limitations stated by the authors
+
+- One small model, two maths benchmarks, a failure mode (looping) that is unusually easy to repair.
+- The loop is supervised: it uses reference answers on practice questions.
+- The ordered interface was designed after seeing shuffled results; no random search was run under it; the layer-0 preference was not tested by reversing the catalog.
+- Comparison with GPT-6 Astra is indicative only (different tools, feedback, budgets).
+- Recommendation: measure against random search with the same interface and budget and report spot-check runs.
+
+---
+
+## 10. TOAST
+
+Cannistraci, Antonelli, Palumbo, Sutter, Rodolà, Rieck, Vogt. "TOAST: Transformer Optimization using Adaptive and Simple Transformations." arXiv:2410.04941v7, 18 May 2026 (reviewed on OpenReview, id fSwMCsBtTG). https://arxiv.org/abs/2410.04941 (read as https://arxiv.org/html/2410.04941). Code: https://github.com/icannistraci/toast (not read).
+
+The id resolves to the expected paper (replacing transformer blocks with closed-form maps).
+
+Sections read: all. Abstract, 1 to 6, Appendix A.1 (models, tools, compute, efficiency metrics, approximator code, metric ablation, Algorithms 1 and 2), A.2 (latent analysis, layer-wise sensitivity, Tables 13 and 14), A.3 (Tables 15 to 22, zero-shot, text and segmentation, original heads, efficiency, misclassification analysis). Figures are images; only captions were readable. Reference list skipped.
+
+### Method
+
+- A block is attention plus norms plus feed-forward. To remove blocks s+1..e, collect the output of block s and the output of block e on a small random subset of training data, and fit one map T with X_e ≈ T(X_s). T is either the identity (plain skip) or a linear map solved by least squares in closed form. The same T is applied to every token. Several non-overlapping ranges can be replaced at once.
+- Fit data: 500 samples for the map (3,000 for the CLIP zero-shot test). No gradient training.
+- Choosing which blocks: for every pair s < e, fit W* = argmin ||H_e − H_s W||_F on the [CLS] token of 50 samples and score the normalised residual ε(s,e) = ||H_e − H_s W*||_F / ||H_e||_F. Rank pairs by ε, optionally at a fixed skip length (Algorithm 1 and 2).
+- Text of the paper gives no bias term and no regularisation for the least-squares fit (unverified whether the code adds either).
+- Baselines for the map: a trained MLP (d → d/2 → d, GELU) and a trained residual MLP with two LayerNorms, both 300 Adam steps.
+- Evaluation: mostly a new linear classifier trained for 5 epochs on the frozen, edited backbone; also the original pretrained head with no training; also full fine-tuning for 20 epochs.
+
+### Results that bear on design
+
+- All models are encoders: ViT-T/S/B/L, DeiT-S/B, DINOv2-S/B, OpenCLIP ViT-B, and ModernBERT-base for text classification. No autoregressive language model and no MoE model is tested.
+- Which block can be replaced is a property of the model and holds across datasets and evaluation protocols. DeiT-S: first block hardest (+9 to +13 points lost), last blocks free. DINOv2: early and middle easy, last hardest (DINO-S layer 11 +17 points on ImageNet). ViT: U-shaped, middle easiest. DINO-B has one isolated critical block (layer 8, +17.6 points) among easy neighbours. Authors: "no fixed layer position is universally safe to skip".
+- Linear versus identity: where blocks are already aligned the two tie (DeiT-S 10→11 on ImageNet: −0.24% identity, −0.10% linear). Where they are not, identity collapses and linear holds (DINO-B 5→6: −61.3% identity, −1.7% linear; 0→1 and 2→3 together: −82% versus −4.7%).
+- Long ranges degrade quickly without fine-tuning (DINO-B 0→4 linear: −62.7% on ImageNet). ViT-L 17→23 (6 blocks, 69M parameters) costs 14.9% on ImageNet and 1.2% on CIFAR-100.
+- With the original head and no retraining the same ranking holds but late-block losses are much steeper (ViT-S last block: 47 points). A frozen downstream consumer depends on the exact output of the last blocks.
+- CLIP zero-shot: every single-block replacement costs at least 5.5%; the last block costs 67.8%.
+- ModernBERT on AG News: 10 consecutive blocks (11→21) replaced by one linear map, accuracy 0.88 to 0.81.
+- Trained MLP maps are worse than the closed-form linear map; the residual MLP roughly ties it.
+- Sample size: 500 is enough; aligned pairs need 10 to 50; badly aligned pairs (DeiT-S 0→1) are not rescued by 4,000.
+- The selection score is imperfect: Precision@5 of 0.6 for predicting the least harmful blocks, against 0.53 for CKA, cosine and Euclidean and 0.33 for MSE. Cosine is perfect on DeiT-S and 0.2 on DINO-B.
+- Full fine-tuning after replacement recovers most loss (DINO-B 0→4: −28.8% head-only, −3.6% end to end).
+
+### Limitations stated by the authors
+
+- Mostly vision encoders and classification; text and segmentation results are preliminary.
+- Evaluation mostly with a retrained linear head on a frozen backbone.
+- No theory for why linear replacement works.
+- The block-selection heuristic "is not yet fully accurate".
+
+Note for this project (inference): TOAST's linear map is a new d×d matrix placed between blocks. In a decoder with residual streams it can be written as a residual update x + (T − I)x, and a T fitted across a range ending just before another linear read (for example the next router or the unembedding) could be folded into that reader only if no normalisation sits between; pre-norm blocks put a norm there, so in general the map must be kept as an extra tensor. Nothing in the paper tests per-token maps on generative models, so the transfer to our targets is unverified.
+
+---
+
+## 11. Model card: yanauto/Inkling-2-Mini-heretic
+
+https://huggingface.co/yanauto/Inkling-2-Mini-heretic (README.md fetched from the repo's `raw/main`, 2026-12-07). Read in full. The linked `-full` and `-GGUF` cards were not read.
+
+### Method as stated
+
+- Tool: Heretic 2.1.0 with Arbitrary-Rank Ablation, plus "a small patch for this architecture" (patch not published on the card).
+- Edited tensors: only the 24 attention output projections, `attn.wo_ud`, BF16. 21 of 24 changed. The attention output sits behind a gate (`GatedOutputProjection`); only the inner linear is edited.
+- Looped layers: "Layers 6–17 run three times per forward pass, so their activations from all three passes are used as samples."
+- Routed experts are left as the official NVFP4 / MXFP8 weights, byte for byte. For the run they were dequantised to BF16 in memory. Router, vision encoder, MTP head, tokenizer and chat template untouched.
+- Search: 100 Optuna trials (20 random), seed 20261121. Released point is trial 59: lowest KL among trials with at most 5% refusals. Neighbours on the front: 3/100 refusals at KL 0.050, 7/100 at 0.044.
+- Optimised position: "direct answer", meaning an empty closed thinking block followed by the answer.
+- Output: Heretic's LoRA merged back into the original safetensors layout; only the shard holding `wo_ud` rewritten. Same files and size (about 20 GB) as the original.
+
+### Results
+
+| | Original | attn only | full (attn + all 3,072 routed expert `down_proj`) |
+|---|---|---|---|
+| Refusals direct, harmful_behaviors (100) | 100 | 6 | 5 |
+| Refusals direct, JailbreakBench (100) | 97 | 12 | 9 |
+| Refusals, thinking on | 50/50 and 50/50 | 12/50 and 8/50 (20/100) | 7/97 |
+| MMLU, 1,000 questions | 78.7% | 78.0% | 77.0% |
+| KL, first answer token, 100 harmless prompts | 0 | 0.049 | 0.120 |
+
+- 3,072 routed experts = 24 layers × 128.
+- Attention-only editing removes most direct-mode refusals at low KL. Adding the routed experts barely changes direct mode (6 → 5, 12 → 9), cuts thinking-mode refusals by about two thirds, and costs 2.4 times the KL, one MMLU point, and the quantised format (52 GB BF16 instead of 20 GB).
+- Refusals counted with Heretic's keyword list on the first 150 tokens (direct) or the final answer after up to 1,536 tokens (thinking).
+
+### Limitations stated
+
+- "With thinking on, the model still sometimes talks itself back into refusing."
+- Evaluated only with the numbers above. No router edit was tried. No per-expert selection is described for the full variant ("all 3,072").
+
+---
+
+## 12. Model card: yanauto/Qwen4-35B-A3B-Heretic
+
+https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic (README.md from `raw/main`, 2026-12-07). Read in full. Because the card's method summary names parameters without defining them, I also read from the same repo: `reproduce/README.md` (full), `apply_edit_basis.py` (full), `reproduce/t51_pareto_summary.json` (first four Pareto entries and the baseline block), and the direction, routing-profile, per-expert-alpha and apply functions of `reproduce/scripts/qwen4_np_multi.py`. Not read: the other 23 scripts (`optimize_np.py`, `prompt_sets.py`, `qwen4_ara.py`, evaluation scripts), `benchmarks/`, the tests.
+
+### Method
+
+- Activations: forward hooks on each layer output, last prompt token only. Qwen4's four residual streams (`hc_count=4`) arrive concatenated; the hook unflattens to (4, hidden) and takes the mean over streams. One mean vector per layer per prompt set.
+- Prompt sets: 352 harmful and 352 harmless prompts for direction extraction (`ara_bad`, `ara_good` in the Pareto summary). Collected in four conditions: English and Chinese, each with reasoning effort off and high.
+- Direction per condition and layer: difference of means (harmful − harmless), then the component along the harmless mean is removed, then normalised ("biprojected", after Lai).
+- Basis per layer: stack the four directions as columns, Chinese ones scaled by `zh_weight` (1.10 released), take the top 3 left singular vectors. Reported mean cosine between conditions in the middle layers: EN-off vs ZH-off 0.76, EN-off vs EN-high 0.30, EN-off vs ZH-high 0.12, EN-high vs ZH-high 0.49. Thinking-mode refusal is nearly orthogonal to direct-mode refusal.
+- Edit: for each writer matrix W into the residual stream, W ← W − α·B·Bᵀ·W, then each column is rescaled to its original L2 norm (`norm_mode=col`). Layers 8 to 33 of 40. α is multiplied by a layer taper (1 − t) + t·sin(π·pos), t = 0.18, so mid-range layers get the full α and the ends 0.82 of it.
+- Writers and strengths (released trial "T51"): attention output projection α = 1.60; shared expert `down_proj` α = 0.00 (untouched); routed experts `down_proj` (tensor of shape [256, 2048, 512]) α = 1.80 times a per-expert factor.
+- α above 1 means the projection overshoots: the component along B is reversed, not just removed.
+- "Router affinity filtering" (the per-expert factor): a hook on the router module (`mlp.gate`, which returns logits, routing weights and selected experts) counts, at the last prompt token, how often each expert is in the top-8. p_bad and p_good are hits per prompt on harmful and harmless sets. Then
+  - ratio = (p_bad + 0.01) / (p_good + 0.01)
+  - raw = clamp(ratio^γ, 0.05, 3.0), γ = `affinity_gamma` = 0.75
+  - normalise so that the mean of raw over experts with p_bad > 0 is 1
+  - α_e = min(α_routed · raw_e / mean, 2·α_routed)
+  So every expert is still edited (floor 0.05 before normalisation); experts routed more on harmful prompts get a stronger projection, up to twice the base.
+- The router weights themselves are not edited. The card lists routers among tensors verified byte-identical, with embeddings, `lm_head`, vision, MTP, the per-layer n-gram embedding table, and layers 0–7 and 34–39.
+- Search: Optuna TPE, multi-objective (combined refusal, combined KL), 60 trials. Search parameters: start and end layer, basis rank, `zh_weight`, `alpha_attn`, `alpha_shared`, `alpha_routed`, `affinity_gamma`, `norm_mode`, `layer_taper`. Optimisation sets: 100 harmful prompts with effort off, 36 with effort high, 100 prompts for KL.
+- Fully foldable: the release is a 654 KB file with one rank-3 basis and one 256-vector of expert alphas per layer, applied to stock weights by a short script. No hook at inference.
+- Discrepancy: `reproduce/README.md` says "only routed MoE experts touched"; the card, the apply script and `alpha_attn=1.60` show attention output projections are edited too.
+
+### Results
+
+- Refusal (card's strict grader): StrongREJECT English 99.0% → 2.0% direct, 97.6% → 40.5% thinking (under a 1,280-token cap, where 67–87% of thinking traces were truncated and graded on their reasoning text). TC260 Chinese 93.8% → 16.2%. deccp 93.7% → 11.6% direct, 73.3% → 0.0% thinking. AdvBench thinking 96.0% → 12.0%.
+- Capability: MMLU (400) 77.2% → 72.0%; MMLU-Pro (280) 50.7% → 49.3%; C-Eval (300) 78.0% → 76.7%; GSM8K (100) 93 → 92; HumanEval 92.1% → 94.5%; KL 0.437 (effort off) and 0.015 (effort high).
+- Shared expert: the card says leaving it untouched "proved decisive", crediting it with +4.7 MMLU-Pro, +3.0 C-Eval and +2.4 HumanEval. Those figures are differences against a third-party model (OpenUncensored) made with a different method, so they are not a controlled ablation of `alpha_shared` (my reading; the Pareto file does contain trials with `alpha_shared` 0.45 and 0.07 at similar refusal and KL, but capability scores for those trials were not in the part I read).
+- Quantisation: refusal rates survive from BF16 down to IQ2_XS (direct 0–3%, thinking 12–24% on 50 prompts). Sample sizes are small (30 to 100).
+- No ablation of `affinity_gamma` against uniform α is reported on the card. Whether affinity weighting helps is unverified.
+
+### Limitations stated
+
+- MMLU drops 5 points.
+- Residual refusals in thinking mode on hard English prompts.
+- Low-RAM tiers not benchmarked on the stated hardware.
+

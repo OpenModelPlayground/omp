@@ -266,3 +266,128 @@ The paper is mostly about a search-space description language (hyperopt's expres
 - BOHB's remark that candidates are deliberately few to keep suggestions diverse runs against 20.6's `n_candidates = 128` when trials are batched: more candidates make the arg-max more deterministic, so suggestions drawn from the same data are more alike. The paper states the mechanism and gives no measurement tied to candidate count beyond "insensitive".
 - Section 20.5 of the reading list proposes skipping generation when KL exceeds a ceiling, and section 20.8 proposes a token-level refusal proxy. Both are cheap-fidelity ideas. BOHB's condition for them to help is that the cheap evaluation "should contain some information about the quality of a configuration with larger budgets". Natural fidelities for our problem would be the number of evaluation prompts or the number of generated tokens; that mapping is my inference and the paper says nothing about it.
 
+---
+
+## 6. Akiba, Sano, Yanase, Ohta, Koyama 2019 (Optuna)
+
+**Citation.** Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M. *Optuna: A Next-generation Hyperparameter Optimization Framework.* KDD 2019. arXiv 1907.10902v1. https://arxiv.org/abs/1907.10902
+
+**Read.** All 10 pages: sections 1-7, Algorithm 1, Tables 1-2, captions of Figures 1-12, references. No appendix. The PDF is two-column and the text extraction interleaved columns in places; sections 3 and 5 were read with care, sections 1-2 and 4 (API and storage design) were read for content only. Plots not inspected.
+
+### What the paper contains
+
+It is a software-design paper. Three claims: a define-by-run API (the search space is built by calls inside the objective function), efficient sampling and pruning, and a storage layer that lets several worker processes share one study.
+
+- **Sampling (section 3.1).** Two kinds of sampler: "relational sampling that exploits the correlations among the parameters and independent sampling that samples each parameter independently". TPE in this paper is an independent sampler: "some sampling algorithms like TPE are known to perform well even without using the parameter correlations". Relational samplers named are CMA-ES and GP-BO. The paper gives no TPE formulas, no `γ`, no candidate count, no startup count, no bandwidth rule, and nothing on multi-objective optimisation or multivariate TPE. Those all entered Optuna after this paper.
+- **Pruning (section 3.2, Algorithm 1).** A variant of asynchronous successive halving (ASHA). Inputs: minimum resource `r`, reduction factor `η`, minimum early-stopping rate `s`. For a trial at step `step`: `rung = max(0, log_η(floor(step/r)) - s)`; if `step` is not a rung boundary `r · η^{s + rung}`, do not prune; otherwise compare the trial's intermediate value with all trials' values at that step and prune unless it is within the top `floor(n/η)`; when fewer than `η` trials have reached the rung, only the best is promoted. No repechage: a pruned trial is never resumed. Each worker decides alone from the provisional ranking, so no worker waits on another. (Lines 2-4 of the listing were lost in extraction; the rung-boundary condition is reconstructed from the surrounding description. Check against the PDF before implementing.)
+- **Distributed runs (section 4).** Workers are independent processes that read and write a shared database. The paper does not describe any handling of pending trials by the sampler.
+
+### Evidence
+
+- Section 5.1: 56 black-box test cases (the Dewancker et al. suite), 80 trials each, 30 repeats, paired Mann-Whitney U test at `α = 0.0005`. Method under test: TPE for the first 40 trials, then CMA-ES. It is "statistically worse" than random search in 1 of 56 cases, than Hyperopt in 1 of 56, than SMAC3 in 3 of 56. GPyOpt is better than it in 34 of 56 cases while taking about twenty times longer per study. The text does not say in how many cases TPE+CMA-ES is statistically better than random search; that count is in Figure 9 only. Unverified. Plain TPE inside Optuna is not evaluated separately.
+- Section 5.2: simplified AlexNet on SVHN, 8 hyperparameters, 4-hour studies, 40 repeats. Without pruning, TPE and random search completed 35.8 and 36.0 trials per study. With ASHA pruning, TPE explored 1278.6 trials of which 1271.5 were pruned; random search 1119.3 of which 1111.3 were pruned. "Pruning can significantly accelerate the optimization for both TPE and random search"; ASHA beat median pruning. The authors' conclusion: "sampling algorithm alone is not sufficient for cost-effective optimization."
+- Section 5.3: same setup, TPE with 1, 2, 4 and 8 workers. "The optimization scores per the number of trials (i.e., parallelization efficiency) barely changes with the number of workers." With pruning as well, scaling stays linear.
+- Section 6: applications (object detection, HPL, RocksDB with 34 parameters, FFmpeg). RocksDB: 937 parameter sets explored in 4 hours with pruning against 39 without.
+
+### Small budgets, noise, parallel trials
+
+- Small budgets: the 80-trial benchmark is the only result in these six papers at fewer than 100 trials with a random-search comparison and significance testing. It is single-objective and for a TPE-then-CMA-ES hybrid.
+- Noise and step-like objectives: not discussed.
+- Parallel: no loss in per-trial efficiency up to 8 workers on one problem. Ozaki et al. measured an 18% increase in model-guided evaluations at 10 workers and far more at 20-30. The two results are compatible if the loss is small below about 10 workers; neither paper tests synchronous batches.
+
+### Against 20.6 and reading-list section 10
+
+- Section 10 describes Optuna v5.0.0 source and cites this paper as "not read". Nothing in the paper contradicts section 10, because the paper specifies none of what section 10 describes. It should not be cited as the source for any TPE setting in 20.6 (`γ = 0.1`, 128 candidates, the ramp, magic clipping, multivariate sampling, the multi-objective split).
+- The paper's own position is that TPE is used as an independent (univariate) sampler and that a relational sampler takes over later (CMA-ES after 40 trials). 20.6's multivariate, multi-objective TPE has no support from this paper.
+- Relevant to 20.5 and 20.8 of the reading list: the largest effect measured in this paper comes from pruning. The reading list's "evaluate KL first and skip generation" idea is a one-rung pruner in this paper's terms.
+
+---
+
+## 7. Consolidated corrections to reading-list section 20.6
+
+Each item names the paper that supports it. "Unmeasured" means none of the six papers tests it.
+
+1. **Evidence base.** 20.6 is Optuna v5.0.0 behaviour: multivariate KDE, uniform `ℓ` weights, old-decay `g` weights, neighbour-gap bandwidths with magic clipping, non-domination split with HSSP. No paper among the six evaluates this combination on a multi-objective problem. Ozaki et al. evaluate the split with a univariate KDE and hypervolume-contribution weights. Watanabe evaluates the multivariate KDE on single-objective problems. The spec is a reasonable composite, and its expected performance is an extrapolation.
+2. **Old-decay ramp on `g`.** Watanabe's ablation: robust for reaching the top half of settings, but it limits top performance; uniform or improvement-based weights are recommended. The 2013 rationale for the ramp is univariate TPE's independence assumption, which does not apply to a multivariate KDE. Use uniform weights in both groups. This removes the ramp constants and the need to keep groups in trial order.
+3. **Startup count.** 30 of 100 or 60 of 200 comes from Heretic. Watanabe's whole ablation uses 10 of 200. Ozaki et al. use `11n - 1` Latin-hypercube points (98 of 250) by GP-literature convention, and report that the best `γ` shifts with the initial-sample size, without saying which size is better. BOHB starts modelling at `d + 3` observations. No paper ablates this. A smaller startup is defensible; the right value is unmeasured.
+4. **Startup sampler.** 20.6 uses uniform random points. Ozaki et al. use Latin hypercube sampling for continuous spaces and say any sampler can be used. A space-filling design for the startup phase is consistent with the papers.
+5. **`γ`.** 0.1 is supported for two objectives and nine variables (Ozaki et al., best in 17 of 72 experiments, mountain-shaped sensitivity) and is one of Watanabe's two stable choices. Ozaki et al. find a larger `γ` better when the initial sample is small. Keep 0.1 as default and expose it.
+6. **Bandwidth floor.** The neighbour-gap rule is Watanabe's recommended default heuristic. Magic clipping with exponent 1 is his recommendation for noisy objectives and is harmful on smooth noiseless ones. Add an optional absolute floor `Δ (hi - lo)` with `Δ` in 0.03-0.1; this is his second lever for noisy problems. The Scott-style rule of Optuna 4.x (reading-list section 10) is the weakest choice on continuous parameters in his data.
+7. **Number of candidates.** 128 comes from Heretic's configuration. The papers use 100 (2011), 24 (Ozaki et al., per parameter, citing Hyperopt and Optuna defaults) and a value in BOHB's figures. Watanabe does not vary it. BOHB reports insensitivity and states that keeping the EI optimisation shallow is what makes parallel suggestions diverse. No paper supports 128 over 24; for batched suggestions a smaller count is the safer direction (inference from BOHB's stated mechanism).
+8. **Prior weight.** Fixed at 1 everywhere. Watanabe shows the prior itself is needed; nobody varies the weight.
+9. **Pending trials.** 20.6 does not say what `suggest()` does while trials are outstanding. Bergstra et al. 2011 and Ozaki et al. ignore them and rely on sampling noise; measured cost is 18% more model-guided evaluations at 10 asynchronous workers, 68% at 20, 93% at 30 (Ozaki et al., Table 4). Optuna reports no loss to 8 workers. A synchronous batch from identical data is unmeasured; Ozaki et al. say that case needs explicit diversity handling. BOHB's devices for this are a constant fraction of uniform random proposals and widened `ℓ` bandwidths when sampling.
+10. **Greedy selection and local search.** Watanabe: TPE's acquisition is equivalent to probability of improvement, it searches locally and "often gets stuck in a local optimum"; he advises restarts. Ozaki et al.: regions with no good observation nearby are rarely sampled, and optima on a boundary are hard to reach with truncated Gaussians. 20.6 inherits both properties.
+11. **Integers.** 20.6 treats an integer as a float on `[lo - 0.5, hi + 0.5]` and rounds. Watanabe's discrete kernel integrates the Gaussian over `[x - q/2, x + q/2]` and normalises over `[L - q/2, R + q/2]`; Ozaki et al. sample a real and round. 20.6's version samples from the same distribution as Watanabe's but scores the candidate with a point density where Watanabe uses the bin mass. For bandwidths at or above the magic-clip floor the difference is small (my judgement, not tested).
+12. **Erratum (Watanabe appendix G).** Improvement-based and hypervolume-contribution weights only approximate EI and EHVI in the plain ratio. No effect on 20.6.
+13. **Size estimate.** The reading list's 280 lines for 20.6 does not include normal CDF and inverse CDF if written by hand, pending-trial handling, or a startup design. See the estimates below.
+
+---
+
+## 8. Recommendation for our search
+
+Problem: about 10 continuous or integer parameters, two minimised objectives (refusal count on up to about 100 prompts, which takes at most about 101 values; KL divergence, continuous), 100 to 200 expensive trials, trials can run in batches.
+
+Line counts are my estimates for Rust without tests, assuming the two-objective case only and an existing evaluator that returns `(refusals, kl)` for a parameter vector. None comes from the papers.
+
+### (a) Quasi-random sweep with Pareto selection
+
+**What it is.** Generate all `N` points up front from a Sobol sequence or a Latin hypercube, evaluate in any order and any batch size, report the non-dominated set.
+
+**Evidence in the papers.**
+
+- None of the six papers tests a Sobol sequence. Ozaki et al. use Latin hypercube sampling for their initial design and spend 98 of 250 evaluations on it in the two-objective, nine-variable setting; they report no result for continuing it, and their paper has no random baseline at all.
+- Random search as a baseline loses to model-based search at the end of the budget wherever it is tested in single-objective work: Bergstra et al. 2011 (200 trials, 32 dimensions, one run), Bergstra et al. 2013 (TPE passes the best of 2000 random trials within 200 trials, 238 dimensions, one run), Falkner et al. ("all model-based methods substantially outperformed RS at the end of their budget", six-parameter surrogates, 512 runs), Akiba et al. (TPE then CMA-ES significantly worse than random in 1 of 56 cases at 80 trials). The size of the gap at 100-200 full evaluations in 10 dimensions is not stated in any text; where it exists it is in plots I did not inspect.
+- Stated advantages of random search (Bergstra et al. 2013): "trivially parallel", simpler, and independent trials support cleaner analysis.
+- Bergstra et al. 2011, section 5: random search matched expert manual tuning within 32 trials on several datasets and failed on others.
+
+**My inference.**
+
+- Batching costs a quasi-random sweep nothing, and its result does not depend on batch size. This is the only option of the three with that property.
+- A low-discrepancy design should do at least as well as uniform random at equal `N`. The papers do not test this.
+- 128 points in 10 dimensions is sparse (128^(1/10) ≈ 1.6 levels per axis). If the good region is a small fraction of the box, a sweep finds few points in it and cannot refine them. Whether our edit has a small good region is an empirical question about our problem.
+- The sweep is also the startup phase of (b), so the code is not thrown away.
+
+**Size.** About 120-160 lines: Sobol generator for 10 dimensions with embedded direction numbers 60-80 (or about 10 with a crate; a Latin hypercube is about 25), Pareto front and result selection 50-60, scaling and integer rounding 15-20.
+
+### (b) Multivariate TPE as specified in 20.6
+
+**Evidence in the papers.**
+
+- For the components: multivariate KDE, prior, and a bandwidth floor are each supported by Watanabe's ablation (200 evaluations, 10 seeds, including 10-dimensional functions), on single-objective problems. The non-domination split with `γ = 0.1` is supported by Ozaki et al. on two-objective, nine-variable problems at 250 evaluations, with a univariate KDE.
+- For the noise match: Watanabe's finding that wide bandwidth floors help on coarse tabular benchmarks and hurt on smooth functions is the closest evidence for a step-like objective. It favours 20.6's magic clipping.
+- For timing: Watanabe's importance tables show the multivariate kernel contributing little at 50 evaluations in 10 dimensions and most at 150-200. With 30 startup trials in a 100-trial run, 20.6 has 70 guided trials.
+- For batches: 18% more guided evaluations needed at 10 asynchronous workers (Ozaki et al.); no loss to 8 workers (Akiba et al., one problem). Synchronous batches are unmeasured.
+- Against: TPE is a local, exploitative method that can stall in one mode (Watanabe); it does poorly when the initial sample has little diversity in objective space and when optima sit on bounds (Ozaki et al.); on continuous spaces under about 15 dimensions a GP method (HEBO) beat tuned TPE consistently (Watanabe), and GPyOpt beat TPE-then-CMA-ES in 34 of 56 cases (Akiba et al.), while Ozaki et al. found MOTPE ahead of three GP multi-objective methods at nine variables.
+
+**My inference.**
+
+- The combination in 20.6 has not been evaluated in any of these papers. The individual pieces each have support.
+- Our objective space may be "biased" in Ozaki's sense: many random edits probably give either unchanged refusals with near-zero KL or broken output with large KL, with few points between. That is the stated failure condition for MOTPE and is worth checking on the first sweep by plotting the startup points in objective space.
+- With synchronous batches of size `B`, the model is refit only `(N - startup)/B` times. At `N = 100`, startup 30 and `B = 10` that is 7 refits. The method then behaves like a few generations of an estimation-of-distribution algorithm, and its advantage over (a) should shrink as `B` grows. No paper measures this.
+- Changes I would make to 20.6 before building it, each tied to section 7: uniform weights (item 2); Sobol or Latin-hypercube startup of 20-30 points, or one to two batches (items 3-4); optional `Δ` floor (item 6); candidates configurable with a default well below 128 when batching (item 7); for batches, draw each suggestion independently from the same model, ignore pending trials, and add one diversity device, either a fixed fraction of quasi-random points per batch or temporarily adding already-chosen batch members to the `g` group (item 9; the second device is not from these papers); allow sampling to clip to bounds as an option if early fronts sit on a bound (item 10).
+
+**Size.** About 350-450 lines on top of (a): split and greedy two-objective HSSP 80-100, density construction 60-80 (less without the ramp), truncated-normal sampling and log-density 50-60, normal CDF and inverse CDF 50-60 if no crate, candidate sampling and scoring 40-50, batch and pending handling 30-40, state save and restore 30-40.
+
+### (c) Alternatives the papers support
+
+**(c1) Successive halving on a cheap proxy, with any sampler.** Falkner et al. and Akiba et al. both report their largest gains from spending less on bad configurations: Hyperband "typically outperforms random search and Bayesian optimization methods operating on the full function evaluation budget quite easily for small to medium total budgets"; ASHA pruning raised the number of configurations explored in fixed time from about 36 to over 1100 for both TPE and random search. The condition (Falkner et al., appendix G) is that the cheapest evaluation "should contain some information about the quality of a configuration with larger budgets"; when it does not, the low-fidelity runs are pure overhead (their 64-dimensional case).
+
+My inference for our problem: there are two natural fidelities. KL needs one forward pass per harmless prompt and no generation, so it is a cheap first rung: compute KL, and stop the trial if it exceeds a ceiling (reading-list 20.5 already proposes this). The refusal count can be estimated on a subset of the harmful prompts before the full set, for example 10, then 30, then 100 with `η = 3`. The standard error of a refusal rate near 0.5 is about 0.16 on 10 prompts and 0.09 on 30 (binomial, my arithmetic), so the first rung can separate "mostly refuses" from "mostly complies" and little else. Two things the papers do not cover: successive halving needs a scalar ranking and all six papers' multi-fidelity results are single-objective (Ozaki et al. list multi-fidelity MOTPE as future work), so we would rank within a rung by non-domination rank or by refusals subject to a KL ceiling; and whether a prompt subset is informative for our edits is untested.
+
+Size: about 120-180 lines on top of (a): rung schedule and promotion 50-70, ranking rule 30-40, evaluator changes to accept a prompt subset and reuse partial results 40-70.
+
+**(c2) NSGA-II.** Ozaki et al. recommend it over MOTPE only when many parallel workers are available and the evaluation count can grow; at equal counts MOTPE at 1000 evaluations matched NSGA-II at 1500-2500 for two objectives. At a fixed 100-200 evaluations the paper's evidence is against it. About 200 lines. Not recommended.
+
+**(c3) Scalarise and use a local optimiser.** Watanabe's appendix F suggests Nelder-Mead for small budgets on purely numerical spaces and reports (citing a study I could not identify from the conversion) that local methods beat global ones; Akiba et al. switch from TPE to CMA-ES after 40 trials. Both are single-objective, so we would optimise something like refusals subject to a KL budget and get one point of the front per run. Nelder-Mead does not batch naturally, and a step-like objective gives it flat simplices (my inference). Nelder-Mead about 100 lines, CMA-ES about 250-300 with an eigendecomposition. Worth considering only as a final polish around a chosen front point.
+
+**(c4) Gaussian-process methods.** Mixed evidence, as listed under (b), high implementation cost in Rust (well over 500 lines with hyperparameter fitting and a multi-objective acquisition), and slow at scale. Not recommended.
+
+### Recommendation
+
+1. Build (a) first, with a Sobol or Latin-hypercube design, the Pareto utilities, and the KL-first gate from (c1). It is the smallest piece, it is unaffected by batching, every other option reuses it, and the papers' own practice (Ozaki et al.) is to spend a large space-filling sample before any modelling. Add to the initial design any known-good settings (Watanabe appendix F: "include strong baseline settings in initial configurations"), for example Heretic's defaults.
+2. Look at the first 30-60 points in objective space. If they are spread along a trade-off, continue. If nearly all sit in two clusters (no effect, or broken), the search box needs narrowing before any optimiser will help; that is Ozaki's "biased problem" condition.
+3. Add (b) as the second phase, with the changes listed above, and run it in batches. The papers support expecting it to beat continued quasi-random sampling by the end of 200 trials in a single-objective, sequential setting. For our two-objective, batched setting that expectation is my extrapolation, so the comparison against (a) at equal trial counts, over several seeds, by hypervolume, should be run once on a small model before TPE is made the default.
+4. Add prompt-subset rungs from (c1) only if generation time dominates and step 2 shows that a small subset ranks trials consistently with the full set. This is orthogonal to the choice between (a) and (b).
+5. Reduce the dimension before tuning the optimiser (Watanabe appendix F: "reduce or bundle hyperparameters as much as possible"; reading-list 20.8 already suggests tying the attention and MLP kernels). In Watanabe's data and in Ozaki's, lower dimension helps TPE more than any setting does.
+
+What the papers support: each component of (b) separately; the value of pruning; `γ = 0.1`; a bandwidth floor for noisy objectives; ignoring pending trials at a cost that grows with worker count. What is my inference: that these carry over to the multivariate, two-objective, synchronously batched case; that Sobol improves on uniform random here; that KL and prompt subsets are informative fidelities; and all line counts.
