@@ -208,6 +208,7 @@ export const deleteProbe = (pid, id) => call('DELETE', `${P(pid)}/probes/${e(id)
 export const listBenches = (pid) => call('GET', `${P(pid)}/benches`);
 export const createBench = (pid, bench) => call('POST', `${P(pid)}/benches`, bench);
 export const deleteBench = (pid, id) => call('DELETE', `${P(pid)}/benches/${e(id)}`);
+export const putBench = (pid, id, bench) => call('PUT', `${P(pid)}/benches/${e(id)}`, bench);
 
 export const getResults = (pid, fp) => call('GET', `${P(pid)}/results?fp=${e(fp)}`);
 
@@ -221,6 +222,7 @@ export const deleteExport = (pid, id) => call('DELETE', `${P(pid)}/exports/${e(i
 export const exportFiles = (pid, id) => call('GET', `${P(pid)}/exports/${e(id)}/files`);
 
 export const getLease = () => call('GET', '/v1/lease');
+export const startLease = () => call('POST', '/v1/lease');
 export const stopLease = () => call('DELETE', '/v1/lease');
 
 export const listKeys = () => call('GET', '/v1/keys');

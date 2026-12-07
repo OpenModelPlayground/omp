@@ -249,6 +249,7 @@ def agent(ctx: Context, data: dict) -> dict:
         data["messages"],
         on_step=lambda s: ctx.progress({"steps": [_short(x) for x in s]}),
         should_stop=ctx.should_stop,
+        max_tokens=min(int(data.get("max_tokens") or 256), 1024),
     )
     return {"steps": [_short(x) for x in steps]}
 

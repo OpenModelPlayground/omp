@@ -31,6 +31,9 @@ NAMES = {
     "stripe_function": "omp-fake-stripe",
     "stripe_api": "omp-fake-stripe",
     "stripe_bucket": "omp-fake-stripe",
+    "mail_function": "omp-fake-mail",
+    "mail_bucket": "omp-fake-mail",
+    "mail_key": "alias/omp-fake-mail",
 }
 SECRET = {
     "stripe_secret_key": "sk_test_fake",
@@ -75,6 +78,11 @@ def use_emulator(port=9297):
         AWS_REGION=REGION,
         AWS_EC2_METADATA_DISABLED="true",
     )
+
+
+def conf_path(port=9297):
+    name = "emulator.json" if port == 9297 else f"emulator-{port}.json"
+    return os.path.join(ROOT, ".dev", name)
 
 
 def healthy(port):
@@ -151,24 +159,33 @@ def ensure_bucket(boto3, name):
         s3.create_bucket(Bucket=name)
 
 
-def ensure_pool(boto3):
+def ensure_pool(boto3, mail=None):
+    """The user pool; `mail` is (lambda arn, kms key arn) for the fake email sender."""
     idp = boto3.client("cognito-idp")
+    settings = {
+        "AutoVerifiedAttributes": ["email"],
+        "Policies": {
+            "PasswordPolicy": {
+                "MinimumLength": 8,
+                "RequireUppercase": False,
+                "RequireLowercase": False,
+                "RequireNumbers": False,
+                "RequireSymbols": False,
+            }
+        },
+    }
+    if mail:
+        settings["LambdaConfig"] = {
+            "CustomEmailSender": {"LambdaVersion": "V1_0", "LambdaArn": mail[0]},
+            "KMSKeyID": mail[1],
+        }
     pools = idp.list_user_pools(MaxResults=60)["UserPools"]
     pool_id = next((p["Id"] for p in pools if p["Name"] == NAMES["pool"]), None)
-    if not pool_id:
+    if pool_id:
+        idp.update_user_pool(UserPoolId=pool_id, **settings)
+    else:
         pool_id = idp.create_user_pool(
-            PoolName=NAMES["pool"],
-            UsernameAttributes=["email"],
-            AutoVerifiedAttributes=["email"],
-            Policies={
-                "PasswordPolicy": {
-                    "MinimumLength": 8,
-                    "RequireUppercase": False,
-                    "RequireLowercase": False,
-                    "RequireNumbers": False,
-                    "RequireSymbols": False,
-                }
-            },
+            PoolName=NAMES["pool"], UsernameAttributes=["email"], **settings
         )["UserPool"]["Id"]
     clients = idp.list_user_pool_clients(UserPoolId=pool_id, MaxResults=60)["UserPoolClients"]
     client_id = next((c["ClientId"] for c in clients if c["ClientName"] == NAMES["client"]), None)
@@ -353,6 +370,44 @@ def deploy_fake_stripe(boto3, account):
     return ensure_http_api(boto3, NAMES["stripe_api"], arn)[1]
 
 
+def deploy_fake_mail(boto3):
+    """Cognito's custom email sender: stores each message's encrypted code in S3."""
+    ensure_bucket(boto3, NAMES["mail_bucket"])
+    kms = boto3.client("kms")
+    try:
+        key = kms.describe_key(KeyId=NAMES["mail_key"])["KeyMetadata"]["Arn"]
+    except kms.exceptions.NotFoundException:
+        key = kms.create_key(Description="omp fake mail")["KeyMetadata"]["Arn"]
+        kms.create_alias(AliasName=NAMES["mail_key"], TargetKeyId=key)
+    role = ensure_role(
+        boto3,
+        NAMES["mail_function"],
+        [
+            {
+                "Effect": "Allow",
+                "Action": ["s3:PutObject"],
+                "Resource": f"arn:aws:s3:::{NAMES['mail_bucket']}/*",
+            },
+            LOGS,
+        ],
+    )
+    code = zip_one(os.path.join(ROOT, "scripts", "fake_mail.py"), "fake_mail.py")
+    variables = {"FAKE_MAIL_BUCKET": NAMES["mail_bucket"]}
+    arn = ensure_function(boto3, NAMES["mail_function"], role, "fake_mail.handler", code, variables)
+    lam = boto3.client("lambda")
+    try:
+        lam.remove_permission(FunctionName=arn, StatementId="cognito")
+    except lam.exceptions.ResourceNotFoundException:
+        pass
+    lam.add_permission(
+        FunctionName=arn,
+        StatementId="cognito",
+        Action="lambda:InvokeFunction",
+        Principal="cognito-idp.amazonaws.com",
+    )
+    return arn, key
+
+
 def bootstrap(port=9297, web_origin="http://localhost:8000", stripe_api_base=None, **overrides):
     use_emulator(port)
     ensure_emulator(port)
@@ -361,7 +416,8 @@ def bootstrap(port=9297, web_origin="http://localhost:8000", stripe_api_base=Non
     account = boto3.client("sts").get_caller_identity()["Account"]
     ensure_table(boto3)
     ensure_bucket(boto3, NAMES["bucket"])
-    pool_id, client_id = ensure_pool(boto3)
+    mail = deploy_fake_mail(boto3)
+    pool_id, client_id = ensure_pool(boto3, mail)
     secret_arn = ensure_secret(boto3)
     if not stripe_api_base:
         stripe_api_base = deploy_fake_stripe(boto3, account)
@@ -401,11 +457,12 @@ def bootstrap(port=9297, web_origin="http://localhost:8000", stripe_api_base=Non
         "secrets_id": secret_arn,
         "stripe_api_base": stripe_api_base,
         "stripe_bucket": NAMES["stripe_bucket"],
+        "mail_bucket": NAMES["mail_bucket"],
         "web_origin": web_origin,
         "lambda_env": variables,
     }
     os.makedirs(os.path.join(ROOT, ".dev"), exist_ok=True)
-    with open(os.path.join(ROOT, ".dev", "emulator.json"), "w") as f:
+    with open(conf_path(port), "w") as f:
         json.dump(out, f, indent=2)
     return out
 

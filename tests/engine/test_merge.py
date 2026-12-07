@@ -65,10 +65,9 @@ def test_apply_order(m, directions):
     merge_first = m.tensors[name].clone()
     assert (v @ merge_first).abs().max() < 1e-5
 
+    # Listing the edits the other way round changes nothing: merges always apply first.
     m.apply(stack(remove, merge), lambda ref: directions)
-    remove_first = m.tensors[name].clone()
-    assert (v @ remove_first).abs().max() > 1e-3
-    assert not torch.allclose(merge_first, remove_first)
+    assert torch.equal(m.tensors[name], merge_first)
 
     m.apply(stack({**remove, "on": False}, merge), lambda ref: directions)
     only_merge = m.tensors[name].clone()

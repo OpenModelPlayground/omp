@@ -30,7 +30,8 @@ ratio = 0.3
 def test_round_trip():
     doc = s.parse(TEXT)
     assert s.parse(s.dump(doc)) == doc
-    assert [e["on"] for e in doc["edit"]] == [True, False, True]
+    assert [e["type"] for e in doc["edit"]] == ["merge", "direction", "structure"]
+    assert [e["on"] for e in doc["edit"]] == [True, True, False]
 
 
 def test_fingerprint_ignores_ids_and_disabled_edits():

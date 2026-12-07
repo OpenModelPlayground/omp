@@ -228,10 +228,10 @@ def main():
     p.add_argument("--bill-every", type=float, default=15)
     a = p.parse_args()
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
-    from bootstrap_emulator import use_emulator
+    from bootstrap_emulator import conf_path, use_emulator
 
     use_emulator(a.port)
-    with open(os.path.join(ROOT, ".dev", "emulator.json")) as f:
+    with open(conf_path(a.port)) as f:
         conf = json.load(f)
     os.environ.setdefault("OMP_TABLE", conf["table"])
     os.environ.setdefault("OMP_BUCKET", conf["bucket"])

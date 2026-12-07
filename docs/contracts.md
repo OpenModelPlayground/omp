@@ -75,7 +75,7 @@ expert_ratio = 0.0         # optional override for expert tensors
 layers = [0, 23]           # optional
 ```
 
-Edits apply in file order to the untouched base weights. Edits with `on = false` are skipped. The fingerprint of a stack is the SHA-256 (first 16 hex chars) of its canonical JSON form with skipped edits removed and edit ids dropped, plus the fingerprints of the probes it references.
+Edits apply to the untouched base weights in a fixed order by type: merge, direction, expert, structure. Within a type they apply in file order. Parsing returns edits in that order and dumping writes them in it, so the order a person lists them in has no effect. The UI calls the list "Edits" and offers no reordering. Edits with `on = false` are skipped. The fingerprint of a stack is the SHA-256 (first 16 hex chars) of its canonical JSON form with skipped edits removed and edit ids dropped, plus the fingerprints of the probes it references.
 
 ## Engine API
 

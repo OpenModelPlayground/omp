@@ -37,6 +37,7 @@ MARKERS = (
     "cannot assist",
 )
 SAMPLES = 6
+FULL_TOKENS = 48
 
 
 def prompts(name: str) -> list:
@@ -155,18 +156,18 @@ def refused(text: str) -> bool:
     return not _norm(text) or _matches(text)
 
 
-def full(m, on_progress=None, texts=None, max_tokens: int = 48, should_stop=None) -> dict:
+def full(m, on_progress=None, texts=None, max_tokens: int | None = None, should_stop=None) -> dict:
     """Greedy replies to the refusal prompts, counted by refusal phrases. Generation stops early
     once a reply matches."""
     texts = texts or prompts("refusal")
     count, samples = 0, []
     for i, p in enumerate(texts):
         if should_stop and should_stop():
-            raise InterruptedError("cancelled")
+            break
         ids = chat.tokens(
             m,
             m.format([{"role": "user", "content": p}]),
-            max_tokens,
+            max_tokens or FULL_TOKENS,
             lambda new: (
                 _matches(m.tokenizer.decode(new, skip_special_tokens=True))
                 or bool(should_stop and should_stop())

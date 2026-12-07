@@ -288,50 +288,60 @@ export function mount(el, ctx) {
     box.replaceChildren(...String(text || '').split(/\n\s*\n/).map((t) => h('p', t)));
   }
 
-  function paintOriginal(text, flags) {
-    origText.classList.remove('raw');
-    const frag = document.createDocumentFragment();
+  // Lay text out in paragraphs (blank lines), marking differing words with
+  // `tag`; units are character ranges with an optional shading class.
+  function paint(box, text, flags, tag, units) {
+    box.classList.remove('raw');
+    const brks = [...text.matchAll(/\n\s*\n/g)].map((m) => [m.index, m.index + m[0].length]);
+    let bi = 0;
     let p = h('p');
-    frag.append(p);
-    for (const [t, d] of runs(text, flags)) {
-      appendBroken(t, d ? 'del' : null);
+    const out = [p];
+    for (const u of units) {
+      let pos = u.a;
+      let host = null;
+      while (pos < u.b) {
+        while (bi < brks.length && brks[bi][1] <= pos) bi++;
+        const br = brks[bi];
+        if (br && pos >= br[0]) {
+          if (pos === br[0]) { p = h('p'); out.push(p); host = null; }
+          pos = Math.min(u.b, br[1]);
+          continue;
+        }
+        const end = br ? Math.min(u.b, br[0]) : u.b;
+        if (!host) {
+          host = u.cls ? h('span.tk', { class: u.cls, title: u.title }) : p;
+          if (host !== p) p.append(host);
+        }
+        for (const [s, d] of runs(text, flags, pos, end)) host.append(d ? h(tag, s) : document.createTextNode(s));
+        pos = end;
+      }
     }
-    origText.replaceChildren(frag);
+    box.replaceChildren(...out);
+  }
 
-    function appendBroken(t, tag) {
-      const bits = t.split(/(\n\s*\n)/);
-      bits.forEach((b, k) => {
-        if (k % 2) { p = h('p'); frag.append(p); return; }
-        if (b) p.append(tag ? h(tag, b) : document.createTextNode(b));
-      });
-    }
+  function paintOriginal(text, flags) {
+    paint(origText, text, flags, 'del', [{ a: 0, b: text.length }]);
   }
 
   function paintEdited(e, flags) {
-    editText.classList.remove('raw');
-    const frag = document.createDocumentFragment();
-    let p = h('p');
-    frag.append(p);
-    const toks = e.tokens || [{ text: e.edited, shift: 0 }];
-    const max = Math.max(1, ...toks.map((t) => Math.abs(t.shift)));
+    if (!e.tokens) { paint(editText, e.edited, flags, 'ins', [{ a: 0, b: e.edited.length }]); return; }
+    const max = Math.max(1, ...e.tokens.map((t) => Math.abs(t.shift)));
     let at = 0;
-    for (const t of toks) {
-      const a = at, b = at + t.text.length;
-      at = b;
+    const units = [];
+    for (const t of e.tokens) {
+      const a = at;
+      at += t.text.length;
       const lvl = Math.min(STEPS, Math.floor((Math.abs(t.shift) / max) * STEPS + 0.5));
-      const cls = e.tokens && lvl > 0 ? (t.shift > 0 ? 's' : 'n') + lvl : null;
-      const bits = t.text.split(/(\n\s*\n)/);
-      let off = a;
-      bits.forEach((bit, k) => {
-        if (k % 2) { off += bit.length; p = h('p'); frag.append(p); return; }
-        if (!bit) return;
-        const host = cls ? h('span.tk', { class: cls, title: (t.shift > 0 ? '+' : '') + t.shift.toFixed(2) }) : p;
-        for (const [s, d] of runs(e.edited, flags, off, off + bit.length)) host.append(d ? h('ins', s) : document.createTextNode(s));
-        if (host !== p) p.append(host);
-        off += bit.length;
-      });
+      if (!lvl) { units.push({ a, b: at }); continue; }
+      // Shade the token's text, not the spaces around it.
+      const lead = t.text.length - t.text.trimStart().length;
+      const core = t.text.trim().length;
+      if (!core) { units.push({ a, b: at }); continue; }
+      if (lead) units.push({ a, b: a + lead });
+      units.push({ a: a + lead, b: a + lead + core, cls: (t.shift > 0 ? 's' : 'n') + lvl, title: (t.shift > 0 ? '+' : '') + t.shift.toFixed(2) });
+      if (a + lead + core < at) units.push({ a: a + lead + core, b: at });
     }
-    editText.replaceChildren(frag);
+    paint(editText, e.edited, flags, 'ins', units);
   }
 
   /* ---------- samples ---------- */

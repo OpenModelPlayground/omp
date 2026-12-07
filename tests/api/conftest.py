@@ -145,16 +145,19 @@ class User:
         self.api = Api(conf, token)
 
 
-def sign_up(conf):
+def sign_up(conf, name=None):
     import boto3
 
     idp = boto3.client("cognito-idp")
     email = f"t-{uuid.uuid4().hex[:10]}@example.com"
+    attrs = [{"Name": "email", "Value": email}] + (
+        [{"Name": "name", "Value": name}] if name else []
+    )
     uid = idp.sign_up(
         ClientId=conf["user_pool_client_id"],
         Username=email,
         Password=PASSWORD,
-        UserAttributes=[{"Name": "email", "Value": email}],
+        UserAttributes=attrs,
     )["UserSub"]
     idp.admin_confirm_sign_up(UserPoolId=conf["user_pool_id"], Username=email)
     token = idp.initiate_auth(

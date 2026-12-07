@@ -204,6 +204,24 @@ def test_no_credits_402_but_cache_still_served(user, project, workers):
     assert start(api, pid, "bench", {"tier": "quick", "stack": stack})["cached"] is True
 
 
+def test_start_lease_without_a_job(emu, user, workers):
+    api = user.api
+    r = api.post("/v1/lease")
+    assert r.status == 200 and r["lease"]["status"] == "starting"
+    assert api.post("/v1/lease")["lease"]["lease_id"] == r["lease"]["lease_id"]
+    assert pool() == 1
+    workers(user.uid)
+    deadline = time.time() + 10
+    while api.get("/v1/lease")["lease"]["status"] != "ready" and time.time() < deadline:
+        time.sleep(0.3)
+    assert api.post("/v1/lease")["lease"]["status"] == "ready"
+    others = [sign_up(emu) for _ in range(2)]
+    assert others[0].api.post("/v1/lease").status == 200
+    assert others[1].api.post("/v1/lease").status == 429
+    db.set_fields(f"USER#{others[1].uid}", "PROFILE", {"credits": 0})
+    assert others[1].api.post("/v1/lease").status == 402
+
+
 def test_one_lease_per_user_under_concurrency(user, project):
     api, pid = user.api, project["id"]
     out = run_parallel([lambda: start(api, pid, "chat", CHAT) for _ in range(6)])

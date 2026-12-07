@@ -40,6 +40,8 @@ _FIELDS = {
     },
 }
 _ORDER = {t: list(f) for t, f in _FIELDS.items()}
+# Edits always apply in this order, so a merge can never dilute an edit made before it.
+APPLY_ORDER = ("merge", "direction", "expert", "structure")
 
 
 class StackError(ValueError):
@@ -119,6 +121,7 @@ def validate(doc):
                 if name in edit and not 0 <= edit[name] <= 1:
                     raise StackError(f"{name} must be between 0 and 1")
         out.append(edit)
+    out.sort(key=lambda e: APPLY_ORDER.index(e["type"]))
     return {"version": VERSION, "model": model, "edit": out}
 
 

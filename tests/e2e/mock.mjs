@@ -77,6 +77,25 @@ function jobResult(st, kind, input, poll) {
       st.exports.unshift(x);
       return { export_id: x.id };
     }
+    case 'humps': {
+      // First probe's humps, with the positive bins slid toward the negative ones by the
+      // first direction edit's strength (away for strengthen) inside its layers.
+      const blk = (input.stack || '').split('[[edit]]').find((b) => /type\s*=\s*"direction"/.test(b)) || '';
+      const val = (k) => (blk.match(new RegExp(`^${k}\\s*=\\s*"?([^"\\n]+)"?`, 'm')) || [])[1];
+      const lr = blk.match(/^layers\s*=\s*\[(\d+),\s*(\d+)\]/m);
+      const s = lr && val('on') !== 'false' ? (Number(val('strength')) || 0) * (val('mode') === 'strengthen' ? -0.5 : 1) : 0;
+      const [a, b, pk] = lr ? [+lr[1], +lr[2], val('peak') != null ? +val('peak') : null] : [];
+      const at = (arr, x) => { const i = Math.floor(x), f = x - i; return (arr[i] || 0) * (1 - f) + (arr[i + 1] || 0) * f; };
+      const top = (arr) => arr.indexOf(Math.max(...arr));
+      return {
+        hist: st.probes[0].hist.map((h, l) => {
+          if (!s || l < a || l > b) return h;
+          const w = pk == null ? 1 : 1 - Math.abs(l - pk) / ((l < pk ? pk - a : b - pk) + 1);
+          const d = s * w * (top(h.pos) - top(h.neg));
+          return { ...h, pos: h.pos.map((_, i) => Math.round(at(h.pos, i + d) * 10) / 10) };
+        }),
+      };
+    }
   }
   return {};
 }
@@ -190,6 +209,7 @@ export async function install(page, st) {
       return json(b, 201);
     }
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/benches\/([^/]+)$/))) {
+      if (m === 'PUT') { const b = st.benches.find((x) => x.id === r[1]); if (!b) return err(404, 'Not found'); Object.assign(b, body); return json(b); }
       st.benches = st.benches.filter((x) => x.id !== r[1]);
       return json({});
     }
@@ -237,6 +257,15 @@ export async function install(page, st) {
       return json({});
     }
     if (p === '/v1/lease') {
+      if (m === 'POST') {
+        if (st.noCredits) return err(402, 'out of credits');
+        if (st.busy) return err(429, 'pool full');
+        if (!st.lease || st.lease.status === 'ended') st.lease = { lease_id: 'l_1', status: 'starting', created: new Date().toISOString(), connectAt: Date.now() + 1500 };
+        return json({ lease: st.lease });
+      }
+      if (m === 'GET' && st.lease?.status === 'starting' && st.lease.connectAt && Date.now() > st.lease.connectAt) {
+        st.lease = { ...st.lease, status: 'ready', ready_at: new Date().toISOString() };
+      }
       if (m === 'DELETE') { st.lease = st.lease ? { ...st.lease, status: 'ended', reason: 'user' } : null; return json(st.lease || {}); }
       return json(st.lease || { status: 'none' });
     }

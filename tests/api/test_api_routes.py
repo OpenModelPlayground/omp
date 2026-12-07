@@ -34,6 +34,11 @@ def test_me_and_signup_grant(user):
     assert user.api.patch("/v1/me", {"credits": 10**6}).status == 400
 
 
+def test_signup_name_fills_profile(emu):
+    u = sign_up(emu, name="Grace")
+    assert u.api.get("/v1/me")["name"] == "Grace"
+
+
 def forge(token, **claims):
     h, p, s = token.split(".")
     payload = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4))) | claims
@@ -85,9 +90,13 @@ def test_cors_and_errors(emu, user):
 def test_projects(user):
     r = user.api.post("/v1/projects", {"name": "one", "model": "inkling-2-mini"})
     assert r.status == 201 and r["edits"] == [] and len(r["fp"]) == 16
+    assert r["base_fp"] == r["fp"]
     pid = r["id"]
     assert user.api.post("/v1/projects", {"name": "x", "model": "gpt"}).status == 400
     assert [p["id"] for p in user.api.get("/v1/projects")["projects"]] == [pid]
+    r2 = user.api.post("/v1/projects", {"name": "default model"})
+    assert r2.status == 201 and r2["model"] == "inkling-2-mini"
+    assert user.api.delete(f"/v1/projects/{r2['id']}").status == 200
 
     r = user.api.patch(f"/v1/projects/{pid}", {"name": "renamed", "edits": EDITS})
     assert r.status == 200, r
@@ -98,6 +107,7 @@ def test_projects(user):
     toml = r["stack"].replace('id = "e1"', 'id = "other"')
     r = user.api.patch(f"/v1/projects/{pid}", {"stack": toml})
     assert r.status == 200 and r["edits"][0]["id"] == "other" and r["fp"] == fp
+    assert r["fp"] != r["base_fp"]
 
     bad = [
         {"stack": "version = 1\nmodel = 'caveling-2-mini'\n"},
@@ -132,6 +142,11 @@ def test_probes_and_benches(user, project):
     assert user.api.post(f"{base}/probes", many).status == 400
     huge = {"name": "p", "positive": ["a" * 2000] * 120, "negative": ["c"]}
     assert user.api.post(f"{base}/probes", huge).status == 400
+    blank = user.api.post(f"{base}/probes", {"name": "e", "positive": [], "negative": []})
+    assert blank.status == 201 and blank["positive"] == []
+    r = user.api.post(f"{base}/jobs", {"kind": "probe", "input": {"probe_id": blank["id"]}})
+    assert r.status == 400 and "prompts" in r["error"]
+    assert user.api.delete(f"{base}/probes/{blank['id']}").status == 200
     missing = {"name": "q", "positive": ["z"], "negative": ["c"]}
     assert user.api.put(f"{base}/probes/pr_missing", missing).status == 404
 
