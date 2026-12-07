@@ -194,6 +194,7 @@ h3.sub { font-size: var(--t-sm); color: var(--muted); font-weight: 500; padding:
 .tune-head { margin-bottom: var(--s-3); }
 .tune-wrap { display: grid; grid-template-columns: minmax(280px, 460px) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
 .trial-list { max-height: 100%; overflow: auto; }
+.tbl.trials td.n { white-space: nowrap; }
 .tbl.trials td.params { font: 400 var(--t-sm)/1.3 var(--font-mono); white-space: pre; color: var(--muted); }
 .tbl.trials tr.front td { color: var(--fg); }
 .mk { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border: 1px solid var(--edge); vertical-align: 1px; }

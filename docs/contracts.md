@@ -154,7 +154,10 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 - The worker loads the model, then sets `status = ready`, `ready_at`, `billed_until = now`.
 - Every 15 s the worker bills whole elapsed seconds since `billed_until`: one conditional update that subtracts from `credits` if the balance covers it, and moves `billed_until` forward. `OMP_CREDITS_PER_SECOND` (default 1). Loading time is never billed.
 - The lease ends when no job has run for the user's `idle_timeout_s` (default 300), when credits run out, or when the user stops it. The worker bills the remainder, writes one `usage` ledger entry, sets `status = ended` with a `reason`, decrements `LEASES/COUNT`, and exits.
-- A lease whose worker has not updated `last_active` or `billed_until` for 120 s is treated as dead by the API, which ends it and releases its slot.
+- A lease whose worker has not updated `last_active` or `billed_until` for 120 s is treated as dead by the API, which ends it and releases its slot. A `starting` lease that the worker has never touched (`last_active` still equals `created`) gets 900 s, because ECS can take minutes to place a GPU task. The worker should touch `last_active` while loading.
+- The worker adopts a lease with one conditional update `starting` → `ready` and exits if it fails. `DELETE /v1/lease` sets `stop = true` on a `ready` lease (the worker then ends it with reason `stopped`); a `starting` lease is ended by the API directly.
+- Time attributes (`created`, `ready_at`, `billed_until`, `last_active`, `ended`, `updated`) are integer Unix seconds. Ledger keys use ISO 8601 UTC with milliseconds.
+- `RunTask` overrides the container named `worker`.
 
 ## Jobs
 
@@ -172,9 +175,11 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 
 `stack` in a job input is the TOML text, so a job never depends on later edits to the project. The browser never parses TOML: it works with `edits` and lets the API convert.
 
+The API adds to a `bench` input `fp` and `result_key` (`RESULT#{fp}#{tier}`, with tier `custom:{bench_id}` for custom); the worker caches the result under `result_key`. A project probe's `fp` is the first 16 hex chars of the SHA-256 of `{"positive", "negative"}` as JSON; a gallery probe's fp is its id (`gallery:refusal`). The gallery is `api/omp_api/gallery.json`. Chat jobs from the serve endpoint carry `export_id`. Cancelling sets a queued job to `error` (`error = "cancelled"`) and sets `cancel = true` on a running one, which the worker should check.
+
 ## HTTP API
 
-JSON in and out. Errors are `{"error": "short message"}` with a 4xx or 5xx status. `/v1/*` needs a Cognito access token in `Authorization: Bearer`. `/mcp` and `/serve/*` need an API key in the same header.
+JSON in and out. Errors are `{"error": "short message"}` with a 4xx or 5xx status. `/v1/*` needs a Cognito access token in `Authorization: Bearer`. The Lambda checks the token with Cognito `GetUser` (API Gateway has one `$default` route and no authorizer). `/mcp` and `/serve/*` need an API key in the same header.
 
 | Method and path | Does |
 |---|---|

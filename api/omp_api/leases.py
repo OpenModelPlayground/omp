@@ -53,7 +53,7 @@ def end(uid, lease_id, reason, used=0):
 
 
 def ledger_put(uid, kind, credits, ref, t=None):
-    item = {"PK": f"USER#{uid}", "SK": f"LEDGER#{iso(t)}#{new_id('')}"}
+    item = {"PK": f"USER#{uid}", "SK": f"LEDGER#{iso()}#{new_id('')}"}
     item |= {"kind": kind, "credits": credits, "ref": ref, "created": t or now()}
     return db.tx_put(item)
 

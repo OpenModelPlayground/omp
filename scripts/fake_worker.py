@@ -221,7 +221,7 @@ class FakeWorker(threading.Thread):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--lease-id", default=os.environ.get("OMP_LEASE_ID"))
     p.add_argument("--user-id", default=os.environ.get("OMP_USER_ID"))
     p.add_argument("--port", type=int, default=9297)

@@ -31,10 +31,10 @@ main.append(
       field('New', newPw),
       pwErr,
       h('div.keys', h('button.key', { type: 'submit' }, 'Change password'), pwMsg)),
-    h('section.section.keys', { 'aria-label': 'Session' },
-      h('button.key', { type: 'button', onclick: (e) => busy(e.currentTarget, api.signOut) }, icon('signout'), 'Sign out'),
-      h('span.grow', { style: { flex: '1' } }),
-      h('button.key.text.danger', { type: 'button', onclick: () => delDialog.open() }, 'Delete account'))),
+    h('section.section', { 'aria-label': 'Session' },
+      h('div.keys.split-row',
+        h('button.key', { type: 'button', onclick: (e) => busy(e.currentTarget, api.signOut) }, icon('signout'), 'Sign out'),
+        h('button.key.text.danger', { type: 'button', onclick: () => delDialog.open() }, 'Delete account')))),
   delDialog.el,
 );
 

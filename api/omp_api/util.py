@@ -32,7 +32,9 @@ def now():
 
 
 def iso(t=None):
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    """UTC ISO time with milliseconds, so ledger keys sort in write order."""
+    t = time.time() if t is None else t
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int(t * 1000) % 1000:03d}Z"
 
 
 def new_id(prefix):

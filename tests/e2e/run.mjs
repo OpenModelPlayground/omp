@@ -469,6 +469,28 @@ test('project layout persists', async (size) => {
   await t.close();
 });
 
+test('keyboard focus', async (size) => {
+  const t = await open(PROJ, { size });
+  const { page } = t;
+  await page.waitForSelector('.stack-list .srow');
+  const seen = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const a = document.activeElement;
+      const cs = getComputedStyle(a);
+      return { tag: a.tagName, label: a.getAttribute('aria-label') || a.textContent.trim().slice(0, 20), ring: cs.boxShadow !== 'none' || cs.outlineStyle !== 'none' };
+    });
+    seen.push(info);
+    if (i === 6) await shot(page, 'focus-frame');
+    if (i === 16) await shot(page, 'focus-stack');
+  }
+  check('every focused control shows a ring', seen.every((x) => x.ring) || console.log(seen.filter((x) => !x.ring)));
+  check('settings reachable', seen.some((x) => x.label === 'Settings'));
+  check('undo reachable', seen.some((x) => x.label === 'Add edit'));
+  await t.close();
+});
+
 /* ---------- run ---------- */
 
 if (SHOTS) mkdirSync(shotDir, { recursive: true });

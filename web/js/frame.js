@@ -1,5 +1,5 @@
 import * as api from './api.js';
-import { h, icon, iconKey, linkIcon, readout, duration, fmt } from './ui.js';
+import { h, icon, linkIcon, readout, duration, fmt } from './ui.js';
 
 const listeners = new Set();
 export const status = { me: null, lease: null };
@@ -22,10 +22,9 @@ export function mountFrame(opts = {}) {
   api.requireAuth();
   const gpu = readout('off', 'GPU', 'off');
   gpu.setAttribute('role', 'status');
-  gpu.setAttribute('aria-label', 'GPU');
   const stop = h('button.key.stop', { type: 'button', title: 'Stop GPU', 'aria-label': 'Stop GPU', hidden: true, onclick: onStop }, icon('stop'), 'Stop');
   const credits = readout(null, 'credits');
-  const creditsLink = h('a', { href: 'settings.html', title: 'Credits', 'aria-label': 'Credits' }, credits);
+  const creditsLink = h('a', { href: 'settings.html', title: 'Credits' }, credits);
   const notice = h('span.notice', { role: 'status', 'aria-live': 'polite' });
 
   const left = [h('a.mark', { href: 'index.html', title: 'Projects', 'aria-label': 'Projects' }, icon('mark'), 'OMP')];

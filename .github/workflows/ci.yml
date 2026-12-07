@@ -69,7 +69,7 @@ jobs:
           rm aws-emulator_amd64.deb aws-emulator_amd64.deb.sig aws-publishing.asc
           aws-emulator -v
 
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: .dev/tiny-inkling
           key: tiny-inkling2-mini-v1

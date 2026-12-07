@@ -109,6 +109,7 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 @keyframes sweep { from { transform: translateX(-100%) scaleX(0.3); } to { transform: translateX(100%) scaleX(0.3); } }
 
 .keys { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.keys.split-row { justify-content: space-between; }
 
 /* Fields */
 .field { display: grid; gap: 4px; min-width: 0; }

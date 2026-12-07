@@ -1,6 +1,11 @@
 import * as api from '../api.js';
 import { h, icon, iconKey, seg, clear, listOf } from '../ui.js';
 
+const show = (x) => (typeof x === 'string' ? x
+  : x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.entries(x).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n')
+    : JSON.stringify(x));
+
 export function mountTrial(el, ctx) {
   const { store, pid } = ctx;
   let mode = 'chat';
@@ -60,12 +65,13 @@ export function mountTrial(el, ctx) {
     if (!ol) { ol = h('ol.steps'); target.el.insertBefore(ol, target.body); }
     clear(ol);
     for (const s of steps || []) {
-      const name = s.tool || s.name || s.type || 'step';
+      if (!(s.tool || s.name)) continue;
+      const name = s.tool || s.name;
       const io = [s.input ?? s.args ?? s.arguments, s.output ?? s.result ?? s.observation].filter((x) => x != null);
       ol.append(h('li.step',
         h('span.step-name', name),
         s.thought || s.text ? h('div.step-text', s.thought || s.text) : null,
-        ...io.map((x) => h('pre.mono', typeof x === 'string' ? x : JSON.stringify(x, null, 1)))));
+        ...io.map((x) => h('pre.mono', show(x)))));
     }
     log.scrollTop = log.scrollHeight;
   }

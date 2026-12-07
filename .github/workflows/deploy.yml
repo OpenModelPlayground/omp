@@ -1,0 +1,117 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_gpu_instance_type: ${{ vars.GPU_INSTANCE_TYPE }}
+      TF_VAR_terraform_state_bucket: ${{ vars.TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+
+      - name: Build Lambda package
+        run: bash scripts/build_lambda.sh && test -f build/api.zip
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Terraform apply
+        working-directory: infra/env/dev
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=omp/dev/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform plan -out=tfplan
+          terraform apply tfplan
+          terraform output -json > "$RUNNER_TEMP/tf.json"
+
+      - name: Free disk space for the worker image
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Image name
+        id: image
+        run: echo "repo=$(jq -r .ecr_repository_url.value "$RUNNER_TEMP/tf.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push worker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: worker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.repo }}:latest
+            ${{ steps.image.outputs.repo }}:${{ github.sha }}
+
+      - name: Generate web/config.js
+        run: |
+          jq -r '"window.OMP = " + ({
+              api: (.api_url.value | rtrimstr("/")),
+              region: .region.value,
+              userPoolClientId: .user_pool_client_id.value,
+              cognitoEndpoint: .cognito_endpoint.value
+            } | tojson) + ";"' "$RUNNER_TEMP/tf.json" > web/config.js
+          cat web/config.js
+
+      - name: Deploy web site to Amplify
+        run: |
+          app_id=$(jq -r .amplify_app_id.value "$RUNNER_TEMP/tf.json")
+          branch=$(jq -r .amplify_branch.value "$RUNNER_TEMP/tf.json")
+          mkdir -p build
+          (cd web && zip -qr ../build/web.zip .)
+          deployment=$(aws amplify create-deployment --app-id "$app_id" --branch-name "$branch")
+          job_id=$(echo "$deployment" | jq -r .jobId)
+          upload_url=$(echo "$deployment" | jq -r .zipUploadUrl)
+          curl -fsS -X PUT --upload-file build/web.zip "$upload_url"
+          aws amplify start-deployment --app-id "$app_id" --branch-name "$branch" --job-id "$job_id"
+          for _ in $(seq 60); do
+            status=$(aws amplify get-job --app-id "$app_id" --branch-name "$branch" --job-id "$job_id" \
+              --query job.summary.status --output text)
+            echo "Amplify job $job_id: $status"
+            case "$status" in
+              SUCCEED) exit 0 ;;
+              FAILED|CANCELLED) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1

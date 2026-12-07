@@ -10,7 +10,7 @@ from transformers import AutoTokenizer, Inkling2LoopForConditionalGeneration
 
 def full_stack():
     return stack(
-        direction(layers=[2, 9], peak=6),
+        direction(layers=[2, 9], peak=6, targets=["attn", "mlp"]),
         {"type": "expert", "layers": [1, 1], "experts": [3], "mode": "mute"},
         {"type": "expert", "layers": [4, 4], "experts": [0], "mode": "remove"},
         {"type": "merge", "with": "caveling-2-mini", "ratio": 0.0, "attn_ratio": 0.5},

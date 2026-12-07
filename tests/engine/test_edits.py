@@ -246,8 +246,7 @@ def test_check_counts_removed_experts_across_edits(m):
     # fewer experts per token at the end of the stack allow more removals
     m.check(stack(remove([2, 2], list(range(14))), {"type": "structure", "experts_per_token": 2}))
     # a switched-off removal does not count
-    off = {**remove([2, 2], list(range(6, 13))), "on": False}
-    s = stack(remove([2, 2], list(range(6))), off)
+    s = stack(remove([2, 2], list(range(6))), remove([2, 2], list(range(6, 13))))
     s["edit"][1]["on"] = False
     m.check(s)
 

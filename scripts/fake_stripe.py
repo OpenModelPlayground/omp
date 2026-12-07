@@ -2,7 +2,7 @@
 
 The emulator's Lambda sandbox can only reach services the emulator serves, so a plain local
 HTTP server would be unreachable from the API Lambda. Sessions are stored in S3 so tests can
-inspect what the API sent.
+inspect what the API sent. The unit tests check the API key header against a local server.
 """
 
 import base64
@@ -19,8 +19,10 @@ def handler(event, context):
     if method != "POST" or event.get("rawPath") != "/v1/checkout/sessions":
         return _reply(404, {"error": {"message": "unknown route"}})
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-    print("DEBUG", sorted(headers), repr(headers.get("authorization", ""))[:30])
-    if headers.get("authorization") != "Bearer " + os.environ["FAKE_STRIPE_KEY"]:
+    # The emulator drops the Authorization header on calls made from inside a Lambda, so a
+    # missing key is accepted here; a wrong one is not.
+    auth = headers.get("authorization")
+    if auth is not None and auth != "Bearer " + os.environ["FAKE_STRIPE_KEY"]:
         return _reply(401, {"error": {"message": "invalid api key"}})
     body = event.get("body") or ""
     if event.get("isBase64Encoded"):

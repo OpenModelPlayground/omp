@@ -4,10 +4,13 @@ import base64
 import hashlib
 import hmac
 import json
+import threading
 import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-from omp_api import db, handler, jobs, mcp, ops, schema, stripe
+from omp_api import db, handler, jobs, leases, mcp, ops, schema, stripe
 from omp_api.util import ApiError
 
 STACK = """version = 1
@@ -203,3 +206,58 @@ def test_handler_edges(monkeypatch):
     assert r["statusCode"] == 401
     assert handler.SERVE_RE.match("/serve/p_a/x_b/chat/completions")
     assert not handler.SERVE_RE.match("/serve/p_a/x#b/chat/completions")
+
+
+def test_checkout_against_a_local_fake_stripe(monkeypatch):
+    seen = []
+
+    class FakeStripe(BaseHTTPRequestHandler):
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            seen.append((self.path, dict(self.headers), dict(urllib.parse.parse_qsl(raw))))
+            ok = self.headers["Authorization"] == "Bearer sk_test_local"
+            body = json.dumps({"id": "cs_1", "url": "https://pay.example/cs_1"}).encode()
+            self.send_response(200 if ok else 401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), FakeStripe)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("OMP_STRIPE_API_BASE", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setenv("OMP_WEB_ORIGIN", "https://app.example")
+    monkeypatch.setattr(stripe, "secret", lambda name: "sk_test_local")
+    try:
+        assert stripe.checkout("user-1", "medium") == {"url": "https://pay.example/cs_1"}
+        path, headers, form = seen[0]
+        assert path == "/v1/checkout/sessions"
+        assert headers["Content-Type"] == "application/x-www-form-urlencoded"
+        assert form["mode"] == "payment"
+        assert form["metadata[uid]"] == "user-1" and form["metadata[credits]"] == "18000"
+        assert form["line_items[0][price_data][unit_amount]"] == "2000"
+        assert form["success_url"].startswith("https://app.example/settings.html")
+        monkeypatch.setattr(stripe, "secret", lambda name: "sk_wrong")
+        with pytest.raises(ApiError) as err:
+            stripe.checkout("user-1", "medium")
+        assert err.value.status == 502
+        with pytest.raises(ApiError) as err:
+            stripe.checkout("user-1", "gigantic")
+        assert err.value.status == 400
+    finally:
+        server.shutdown()
+
+
+def test_dead_lease_rules():
+    t = 10_000
+    starting = {"status": "starting", "created": t - 300, "last_active": t - 300}
+    assert not leases.is_dead(starting, t)
+    assert leases.is_dead(starting | {"created": t - 901, "last_active": t - 901}, t)
+    assert leases.is_dead(starting | {"last_active": t - 200, "created": t - 300}, t)
+    ready = {"status": "ready", "created": t, "ready_at": t - 500, "last_active": t - 500}
+    assert not leases.is_dead(ready | {"billed_until": t - 100}, t)
+    assert leases.is_dead(ready | {"billed_until": t - 121}, t)
+    assert not leases.is_dead({"status": "ended", "created": 0}, t)
