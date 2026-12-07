@@ -25,9 +25,11 @@ def summary(lease):
 def is_dead(lease, t=None):
     if lease.get("status") not in LIVE:
         return False
-    times = [lease.get(k) or 0 for k in ("created", "ready_at", "last_active", "billed_until")]
-    heard = lease.get("status") == "ready" or (lease.get("last_active") or 0) > lease["created"]
-    return (t or now()) - max(times) > (DEAD_AFTER if heard else STARTING_GRACE)
+    ready = lease["status"] == "ready"
+    keys = ("ready_at", "last_active", "billed_until") if ready else ("created", "last_active")
+    heard = ready or (lease.get("last_active") or 0) > (lease.get("created") or 0)
+    last = max(lease.get(k) or 0 for k in keys)
+    return (t or now()) - last > (DEAD_AFTER if heard else STARTING_GRACE)
 
 
 def end(uid, lease_id, reason, used=0):
