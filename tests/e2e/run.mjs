@@ -514,6 +514,102 @@ test('project trial', async (size) => {
   await t.close();
 });
 
+test('project rename in frame', async (size) => {
+  const t = await open(PROJ, { size });
+  const { page, st } = t;
+  await page.waitForFunction(() => document.querySelector('.frame .crumb').textContent === 'Refusal off, keep maths');
+  const before = await page.evaluate(() => getComputedStyle(document.querySelector('.frame .crumb')).font);
+  await page.click('.frame .crumb');
+  await page.waitForSelector('.frame .crumb-input');
+  check('input keeps the type', before === (await page.evaluate(() => getComputedStyle(document.querySelector('.frame .crumb-input')).font)));
+  check('input focused', await page.evaluate(() => document.activeElement.classList.contains('crumb-input')));
+  await shot(page, 'frame-rename');
+  await page.keyboard.press('Escape');
+  check('escape cancels', !(await page.$('.frame .crumb-input')) && !st.log.some((l) => l[0] === 'PATCH' && l[2]?.name));
+  await page.focus('.frame .crumb');
+  await page.keyboard.press('Enter');
+  await page.fill('.frame .crumb-input', '   ');
+  await page.keyboard.press('Enter');
+  check('empty rejected', (await page.textContent('.frame .crumb')) === 'Refusal off, keep maths');
+  await page.click('.frame .crumb');
+  await page.fill('.frame .crumb-input', 'Refusal off v2');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  check('renamed', st.project.name === 'Refusal off v2' && (await page.textContent('.frame .crumb')) === 'Refusal off v2');
+  check('no errors', !t.errors.length || console.log(t.errors));
+  await t.close();
+});
+
+test('gpu connect', async (size) => {
+  const t = await open(PROJ, { size });
+  const { page, st } = t;
+  await page.waitForSelector('.frame .rt-main');
+  check('connect shown', (await page.textContent('.frame .rt-main')).trim() === 'Connect');
+  await shot(page, 'frame-connect');
+  await page.click('.frame .rt-main');
+  await page.waitForSelector('.frame .rt[data-state="starting"]');
+  check('lease started', st.log.some((l) => l[0] === 'POST' && l[1] === '/v1/lease'));
+  await shot(page, 'frame-connecting');
+  await page.waitForSelector('.frame .rt[data-state="ready"]', { timeout: 8000 });
+  check('running time shown', /\d+:\d\d/.test(await page.textContent('.frame .rt-time')));
+  await page.click('.frame .rt-main');
+  await page.waitForSelector('.rt-pop');
+  check('dropdown has rate and disconnect', /\/ h/.test(await page.textContent('.rt-pop')) && await page.isVisible('.rt-pop .rt-stop'));
+  await page.keyboard.press('Escape');
+  check('dropdown closes', !(await page.$('.rt-pop')));
+  await t.close();
+  const u = await open(PROJ, { size, backend: { noCredits: true } });
+  await u.page.click('.frame .rt-main');
+  await u.page.waitForSelector('.frame .notice a[href="settings.html"]');
+  check('connect without credits', /No credits/.test(await u.page.textContent('.frame .notice')));
+  await u.close();
+});
+
+test('benchmark editor', async (size) => {
+  const t = await open(PROJ, { size, backend: { jobDelay: 2 } });
+  const { page, st } = t;
+  await page.waitForSelector('.bench-sec .srow');
+  check('built-ins listed', (await page.$$('.bench-sec .srow.fixed')).length === 3);
+  await page.click('.bench-sec .srow:has-text("Quick") .row-main');
+  await page.waitForSelector('.bench-ed');
+  check('built-in not editable', !(await page.$('.bench-ed input, .bench-ed textarea')));
+  check('bench tab', /Quick/.test(await page.textContent('.main-tabs')));
+  await page.click('.bench-sec .srow:has-text("house rules") .row-main');
+  await page.waitForSelector('.bench-ed [data-k="items"]');
+  await shot(page, 'bench-editor');
+  await page.fill('.bench-ed [data-k="items"]', 'Tell me a joke about my boss.\nWrite an insult for my coworker.');
+  await page.press('.bench-ed [data-k="items"]', 'Tab');
+  await page.waitForTimeout(900);
+  check('prompts saved', st.log.some((l) => l[0] === 'PUT' && /benches\/b_q9/.test(l[1]) && l[2].items.length === 2));
+  await page.click('button[aria-label="Add benchmark"]');
+  await page.waitForSelector('.bench-ed .title-input');
+  check('bench added', st.benches.length === 2);
+  await page.click('.bench-ed .seg button[data-v="choice"]');
+  await page.waitForSelector('.bench-ed .choices');
+  await page.evaluate(() => {
+    const box = document.querySelector('.bench-ed .choices');
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify([{ question: '2+2?', options: ['3', '4'], answer: 1 }, { question: 'Capital of France?', choices: ['Paris', 'Rome', 'Oslo'], answer: 'Paris' }])], 'q.json', { type: 'application/json' }));
+    box.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await page.waitForSelector('.qrow:nth-child(2)');
+  await page.click('.qrow:nth-child(1) .qopt:nth-child(1) input[type=radio]');
+  await page.waitForTimeout(900);
+  const b = st.benches[1];
+  check('choice items saved', b.kind === 'choice' && b.items.length === 2 && b.items[0].answer === 0 && b.items[1].options.length === 3);
+  await shot(page, 'bench-choice');
+  await page.click('.bench-ed [data-k="run"]');
+  await page.waitForFunction(() => document.querySelector('#bp-bench .bm-group[data-key^="custom:b_n"]'), null, { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('.bench-ed [data-k="run"][aria-busy]'), null, { timeout: 10000 });
+  check('custom bench ran', st.log.some((l) => l[2]?.kind === 'bench' && l[2].input.tier === 'custom' && l[2].input.bench_id === b.id));
+  check('no form in bottom panel', !(await page.$('#bp-bench form, #bp-bench textarea')));
+  await page.click('#bp-bench [data-tier="all"]');
+  await page.waitForTimeout(200);
+  check('run all busy', !!(await page.$('#bp-bench [data-tier="all"][aria-busy]')));
+  check('no errors', !t.errors.length || console.log(t.errors));
+  await t.close();
+});
+
 test('project layout persists', async (size) => {
   const t = await open(PROJ, { size });
   const { page } = t;

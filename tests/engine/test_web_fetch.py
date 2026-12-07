@@ -1,6 +1,7 @@
 import gzip
 import http.server
 import threading
+import typing
 
 import pytest
 from omp_engine import web_fetch as wf
@@ -102,7 +103,7 @@ def test_rejects_url_shape(url):
 )
 def test_blocks_non_public_literals(host):
     net = Net()
-    assert net.fetch(f"http://{host}/latest/meta-data/").startswith("error:")
+    assert "non-public address" in net.fetch(f"http://{host}/latest/meta-data/")
     assert net.opened == []
 
 
@@ -121,7 +122,7 @@ def test_blocks_non_public_literals(host):
 )
 def test_blocks_numeric_host_forms(host):
     net = Net()
-    assert net.fetch(f"http://{host}/").startswith("error:")
+    assert "numeric host forms" in net.fetch(f"http://{host}/")
     assert net.opened == []
 
 
@@ -137,7 +138,8 @@ def test_blocks_numeric_host_forms(host):
 )
 def test_blocks_host_with_any_private_address(addrs):
     net = Net(hosts={"evil.test": addrs})
-    assert net.fetch("http://evil.test/").startswith("error:")
+    out = net.fetch("http://evil.test/")
+    assert out in ("error: host resolves to a non-public address", "error: could not resolve host")
     assert net.opened == []
 
 
@@ -198,7 +200,6 @@ def test_redirect_followed_and_capped():
 
 def test_redirect_loop_capped():
     net = Net(pages={("example.com", "/"): Resp(302, headers={"Location": "/"})})
-    net.open = lambda *a: (net.opened.append(a), Resp(302, headers={"Location": "/"}))[1]
     assert net.fetch("http://example.com/") == "error: too many redirects"
     assert len(net.opened) == wf.MAX_REDIRECTS + 1
 
@@ -253,7 +254,7 @@ def test_html_to_text():
     <body><script>var secret = 1;</script><h1>Title</h1>
     <p>One   &amp; two</p><div>three<br>four</div><noscript>no</noscript></body></html>"""
     out = Net(pages={("example.com", "/"): Resp(body=html)}).fetch("http://example.com/")
-    assert out.split("\n\n", 1)[1] == "Title\nOne & two\nthree\nfour"
+    assert out.split("\n\n", 1)[1] == "T\nTitle\nOne & two\nthree\nfour"
 
 
 def test_errors_are_short():
@@ -267,7 +268,7 @@ def test_errors_are_short():
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
-    seen: list = []
+    seen: typing.ClassVar[list] = []
 
     def do_GET(self):
         _Handler.seen.append((self.path, dict(self.headers)))

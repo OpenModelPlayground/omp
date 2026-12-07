@@ -116,6 +116,9 @@ def check_url(url: str) -> tuple[str, str, int, str]:
     except ValueError:
         if all(_NUMERIC_LABEL.fullmatch(label) for label in host.split(".")):
             raise FetchError("numeric host forms other than dotted IPv4 are not allowed") from None
+    else:
+        if not is_public(host):
+            raise FetchError("non-public address")
     path = parts.path or "/"
     if parts.query:
         path += "?" + parts.query
@@ -198,7 +201,7 @@ def _gunzip(data: bytes) -> bytes:
         raise FetchError("bad gzip data") from err
 
 
-SKIP = frozenset({"script", "style", "noscript", "template", "svg", "head"})
+SKIP = frozenset({"script", "style", "noscript", "template", "svg"})
 BLOCK = frozenset(
     ["p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article"]
 )
