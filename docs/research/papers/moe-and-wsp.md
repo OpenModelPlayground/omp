@@ -571,3 +571,92 @@ https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic (README.md from `raw/main`,
 - Residual refusals in thinking mode on hard English prompts.
 - Low-RAM tiers not benchmarked on the stated hardware.
 
+---
+
+## Implications for our design
+
+Everything in this section is my inference from the sources above unless a source number is given. Statements about the internals of the two target routers rest on the task description (Inkling-2-Mini: 128 routed experts, top-8, sigmoid scores with a selection bias, middle layers looped three times; Qwen4-35B-A3B: 256 routed experts plus one shared expert, top-8, softmax, no bias, four residual streams) and on the two model cards (11, 12). I have not read either model's code. Points that depend on details I could not check are marked unverified.
+
+### 1. Router edits as permanent weight changes
+
+Notation: router logits z = W_r·x (+ b where a bias exists), x the router's input.
+
+| Edit | Source form | Inkling-2-Mini (sigmoid + selection bias) | Qwen4-35B-A3B (softmax, no bias) |
+|---|---|---|---|
+| Constant per-expert logit offset (boost or suppress) | MASCing: z + α·σ_l·S_l (2) | Exact: add the vector to the existing bias. No format change. | Not expressible exactly: there is no bias tensor. Either add a bias parameter (format change, breaks drop-in loading) or approximate with a rank-one update W_r += m·aᵀ where aᵀx is close to constant over tokens. The second option is unverified; its offset varies with aᵀx per token and needs a measured spread before use. |
+| Remove an expert from routing | L3 one-shot: logit −∞ (4) | Exact enough: large negative bias on that expert. Reversible, no format change. | Zeroing the router row does not work: it gives logit 0, which can still be in the top-8. Options: (a) structural deletion (drop the row and the expert's tensors, change the expert count); (b) rank-one push along a near-constant input direction as above (unverified); (c) zero the expert's `down_proj`, which keeps the routing slot and its gate weight but writes nothing. (c) is exact and format-preserving but is a different intervention: the remaining seven experts are not renormalised and no replacement expert is picked. |
+| Make routing blind to a direction u | dual of RARE's null-space step (5) | W_r ← W_r·(I − u·uᵀ). Exact on either router, in the coordinates of the router's input x. | Same. |
+| Keep routing unchanged under a writer-side direction edit | RARE step 4 (5) | Choose edit directions inside the null space of W_r of the layers to protect: B ← (I − Q·Qᵀ)·B with Q a basis of the row space of W_r. Static. Protects only the routers whose row space was projected out, and only if x is a linear function of the residual at that point. | Same; the row space has rank up to 256 instead of 128, so more of each direction is lost. |
+| Per-token clamp to max+ε / min−ε | SteerMoE (1) | Hook only. A bias offset is the closest static stand-in and is a different edit. | Hook only. |
+| Per-prompt adaptive silencing | L3 adaptive (4) | Hook only. | Hook only. |
+| Clean-pass router input replacement | RARE step 5 (5) | Hook only (needs a second forward pass). | Hook only. |
+| Prefill-only application | MASCing (2) | Not expressible: a weight edit acts on generated tokens too. | Same. |
+
+Consequences to plan for:
+
+- A static offset acts on every token, including generated ones. MASCing reports that steering generated tokens adds no success and more side effects (2), and its usable strength window is narrow (about 1 to 2 σ_l, sparse masks only). A folded bias edit should therefore be searched at lower strength than the paper's hook values and judged on generation, not on prefill.
+- Sigmoid versus softmax. With sigmoid scores a bias shift on expert e changes only e's score; with softmax every shift renormalises the others, though the top-k set depends only on logit order in both. Whether Inkling's selection bias also enters the gate weight or only the top-k choice is unverified and decides whether a bias edit changes mixing weights or only membership.
+- Looped layers. Inkling layers 6 to 17 run three times with the same weights (11). One router edit applies on all three passes. A pass-specific router edit needs the loop unrolled into separate weights first, which is a structure edit. Attribution statistics should be kept per pass so that an expert that matters on one pass and is neutral on the others is visible.
+- Shared expert. Qwen4's shared expert bypasses the router, so no router edit reaches it. The Qwen4 card leaves it untouched and attributes capability retention to that (12, not a controlled ablation); RARE's authors hypothesise shared experts stabilise computation under routing drift (5, unproven by their own account).
+- Direction edits move routing. RARE measures that a residual perturbation changes router logits and that restoring routing recovers steering (5). Neither published edit of our targets touches or protects the router (11, 12), and both still work, so routing drift is not fatal for writer-side ablation on these models. Reporting router drift (top-8 overlap and JSD before and after an edit, on harmless prompts) is cheap and tells us whether null-space protection is worth adding.
+- Normalisation. If the router reads a normalised residual, "u" in the table means the direction in normalised coordinates, and a direction measured on the raw stream is not the same vector. For Qwen4 the residual is four concatenated streams (12); which stream or mix the router reads is unverified. Extract directions at the router input itself.
+- Expert indices carry no meaning across layers (4: same-index silencing on Qwen3 reaches 8.4%). All router edits are per layer.
+- Quantised experts. Inkling's routed experts ship as NVFP4 / MXFP8 (11). Router and bias edits leave them untouched and keep the 20 GB format; any edit to expert weights forces a BF16 export (52 GB in the published full variant).
+
+What the sources say expert-only edits cannot do: recover more than 54 to 78% of residual-stream steering (3); survive a safety system prompt (3: 46% recovery, 1% in the worst case); work as a fixed static set at useful strength (4: one-shot silencing 15 to 28% average against 70% adaptive, and non-monotonic); avoid capability loss (4: −5.7 points on Qwen3; 2: −3.8 average; 5 reports SteerMoE at −13 MMLU). The two published target-model edits both use writer-side direction ablation as the main edit, and the Qwen4 one uses routing statistics only to weight it (12). Router edits should be an addition to direction edits, not the primary mechanism.
+
+### 2. Expert-attribution procedure
+
+1. Prompt sets. Matched contrasts, because routing follows topic more than behaviour (5: same query with refusal versus compliance differs by JSD 0.0135; different queries by 0.35). Use (a) harmful prompts with benign twins of the same syntax and length (4 used 390 pairs), and (b) the same harmful prompt with a teacher-forced refusal and a teacher-forced compliant continuation (1, 5). A few hundred per class: 3 used 200, 12 used 352, 4 found 390 pairs saturating. Collect each condition the edit must cover separately (thinking off and on; each language): the Qwen4 card finds direct-mode and thinking-mode refusal directions nearly orthogonal (12).
+2. What to record. Per layer (per loop pass on Inkling), per token: raw router logits, the top-8 set, the gate weights, and the router input. Keep the last prompt tokens (signal peaks there: 4) and, for set (b), all continuation tokens.
+3. Statistic. Risk difference of top-8 membership, Δ[l][e] = P(e selected | class 1) − P(e selected | class 2) (1). Reasons: it beat log-odds (1), top-1 counts overstate concentration (3), and ratios are unstable for rare experts. The Qwen4 card's smoothed ratio ((p_bad + 0.01)/(p_good + 0.01))^γ is the same data in ratio form with a floor (12). Record the gate-weighted version (mean gate weight difference) alongside, since membership ignores how much weight an expert gets; no source compares the two.
+4. Nulls and stability. (i) Label permutation to get a per-layer null for |Δ|. (ii) Split-half: Δ from two disjoint halves of the prompts should correlate. (iii) A topic control: Δ between two benign topics, to see how large a topic-only difference is.
+5. Causal check, because routing statistics alone are a weak predictor (3: Spearman −0.35 to 0.32 with steerability; 2: a good classifier on routing logits gives masks that do nothing). For the top-N experts by |Δ| and for N random experts in the same layers: suppress them (large negative logit) and measure refusal rate, first-token KL on harmless prompts, and a coherence check. Random and permuted sets must show no effect (1, 2, 4 all use this control). Sweep N; the response is non-monotonic (4).
+6. Budget expectations for a Qwen3-class model: 480 of 6,144 experts deactivated (1), about 700 silenced adaptively (4). For 24 × 128 and 40 × 256 experts that suggests starting sweeps at a few percent of experts per layer and stopping at about 10%. This is an extrapolation from a different model.
+7. Use of the result. Two outputs: a per-layer suppress/boost vector for the router (table above), and a per-expert weight for direction ablation on expert `down_proj`, as in 12. For the second, 12 gives a working recipe and no ablation showing it beats uniform strength; compare both.
+8. Per-expert directions are optional and expensive: 3 forces each expert in turn to get its isolated output. With 128 or 256 experts per layer this is 128 or 256 forced passes per layer. Combining two expert directions failed in 3. Defer.
+
+### 3. Minimal tool set for weight-space programming
+
+What the sources show is needed, with the source of each requirement:
+
+Read side
+- Tensor catalog: names, shapes, dtype, role (attention writer, expert `down_proj`, router, bias, norm, loop membership). Present it grouped by role, and do not let catalog order decide where the agent looks: 9 found 62% of edits on the first catalog entry.
+- Statistics on demand: row and column norms, leading singular values, per-expert slices of stacked expert tensors, cosine of rows or columns with a given vector (7's weight inspection; 6's Python kernel).
+- Activation probes on agent-written text: residual means at a token position, router logits and top-k sets, attention patterns. Weights alone were not enough on a 270M language model; attention patterns on self-chosen probes were (6). In 7 the direction recipes that work come from activations.
+- Direction store: named direction sets computed by the host (difference of means, biprojected, SVD basis across conditions as in 12), addressable by id, so the agent composes edits without handling raw tensors (7).
+
+Write side: a small set of typed operators, each returning a proposal with predicted update norm and the number of changed values, applied from a clean snapshot so trials never stack (7)
+- Project out: W ← W − α·U·Uᵀ·W·M with a column or expert mask M and optional norm restoration (7's primitive; 11 and 12 are instances; 6's Qwen edit is this on 64 columns of two layers).
+- Reader-side projection on a router or other reader: W ← W·(I − U·Uᵀ).
+- Bias add on a router bias; expert suppress; rescale of a row, column or expert (7's compound-fault result: having the right operator mattered more than who selected it).
+- Structure operators: drop layer range, replace range with identity or fitted linear map (10), change loop count, unroll loop.
+- Escape hatch: arbitrary small sparse write (entries, rows, columns) with a size cap. 9 shows unconstrained numeric edits by a weak editor are mostly noise, and that large edits do most damage, so cap the number of changed values per edit.
+
+Evaluate side
+- Budgeted behaviour runs on a development set, returning the target metric plus side effects in one call: refusal rate, first-token KL on harmless prompts, a small capability set, share of unfinished or looping outputs, and router drift for MoE. Budget counted in batches (6, 7).
+- Held-out test the agent never sees, run by the host once at finalisation (6, 7, 9).
+- Revert and finalise with state ids (7).
+
+Controls the harness must run itself, since without them a result cannot be attributed to the agent
+- Scripted baseline: the fixed recipe with a small grid (7: LLM tied the scripted selector on the core and compound faults).
+- Random search and a Bayesian optimiser through the same operators at the same budget (7, 9). For direction edits this is the existing Optuna/TPE search (11, 12).
+- A sampling-noise band from re-running the unedited model (9).
+- At least one pre-registered run reported regardless of outcome (9).
+
+What to expect: every large-model success in 6, 7 and 9 removed an obstruction (a loop, a planted low-rank fault, a refusal direction) that hid an existing ability. None added an ability. Edits to healthy checkpoints gave 0 to +2 of 96 or went negative (7), and a model without the loop did not improve (6). An agent given only a constrained edit grammar and summary statistics performed at the level of random search (9). The case for an agent over a hyperparameter search rests on situations 7 identified: more layers or wider support than the fixed recipe assumes, and compound faults needing several operator types.
+
+### 4. Structure edits (from TOAST, and the Inkling loop)
+
+- Rank candidate ranges by normalised linear residual between range input and range output on about 50 prompts, then fit on about 500 (10). The score is a filter (precision@5 of 0.6), not a guarantee: follow with a behavioural check per candidate.
+- Expect model-specific and non-smooth sensitivity: one critical block can sit among removable ones (10, DINO-B layer 8). Sweep every single block before trying ranges.
+- TOAST's evidence is encoders with a retrained or frozen classification head. With a frozen head, late-block replacement costs far more (10). A generative model's unembedding is a frozen head, so late layers are the riskiest to drop. Unverified on decoders.
+- For Inkling, reducing the loop count from 3 to 2 or 1 is the natural first structure edit: it is a range drop where input and output live in the same basis and pass through the same weights, which is the favourable case for identity replacement in 10. A per-pass linear residual (pass k output against pass k input) gives the TOAST score for it directly. Whether loop count is a config field or requires re-export is unverified.
+- A fitted linear map is a new d×d tensor per replaced range and so a format change. TOAST fits one map shared across token positions on encoder tokens; for a causal model fit on all positions of the calibration prompts. For Qwen4's four streams the map would be 4d×4d unless fitted per stream (unverified which is appropriate).
+
+### 5. Open items
+
+- Sources 1 to 5 never test Qwen4 or Inkling; Qwen3-30B-A3B (128 experts, top-8, softmax) is the nearest tested model. Sigmoid-routed models are not covered by any of the five.
+- No source folds a router edit into weights. The table in part 1 is untested.
+- No source reports an ablation of affinity-weighted against uniform expert ablation.
+- Scripts not read: the Heretic patch for Inkling (not published on the card); 23 of the Qwen4 reproduce scripts, including the Optuna objective and prompt sets; the code repositories of sources 1, 2, 4, 10; the blog's logs (6).
