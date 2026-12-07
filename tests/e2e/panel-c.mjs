@@ -212,10 +212,11 @@ test('c edit types', async (size) => {
   await page.waitForSelector('.pc-start .pc-sample');
   await page.click('.pc-start .pc-sample >> nth=0');
   await waitDone(page);
-  for (const [i, name, sel] of [[1, 'direction', '[data-k="strength"]'], [2, 'expert', '[data-k="experts"]'], [3, 'structure', '.opt'], [4, 'merge', '[data-k="ratio"]']]) {
+  for (const [i, name, sel] of [[1, 'direction', '.editor[aria-label="Direction"]'], [2, 'expert', '.editor[aria-label="Experts"]'], [3, 'structure', '.editor[aria-label="Structure"]'], [4, 'merge', '.editor[aria-label="Merge"]']]) {
     await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
-    await page.waitForSelector(`.pc-strip ${sel}`);
-    check(`${name} editor in strip`, true);
+    const found = await page.waitForSelector(`.pc-strip ${sel}`, { timeout: 5000 }).catch(() => null);
+    check(`${name} editor in strip`, !!found);
+    if (!found) await page.screenshot({ path: path.join(shotDir, `debug-${name}.png`) });
     check(`${name} keeps samples`, (await page.$$('.pc-chips .pc-chip')).length === 6);
     await shot(page, `c-edit-${name}`);
   }

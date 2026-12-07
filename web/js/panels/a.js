@@ -818,6 +818,7 @@ export function mount(el, ctx) {
 
   let lastSize = '';
   const ro = new ResizeObserver(() => {
+    root.classList.toggle('short', draw.clientHeight < 480);
     const k = draw.clientHeight + 'x' + (root.clientWidth > 860);
     if (k !== lastSize) { lastSize = k; render(); }
   });

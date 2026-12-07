@@ -7,7 +7,7 @@ const Q = 96; // quantiles per hump
 const GRID = 140; // density samples across a row
 const SIGMA = 2.4; // smoothing, in grid samples
 const GUTTER = 80; // layer scale left of the screen
-const LIFT = 1.9; // hump height in row pitches
+const LIFT = 1.6; // hump height in row pitches
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -42,11 +42,35 @@ function quantiles(row, set) {
   return q;
 }
 
-function shapeOf(row) {
+const mean = (q) => q.reduce((a, b) => a + b, 0) / q.length;
+const sd = (q) => { const m = mean(q); return Math.sqrt(q.reduce((a, b) => a + (b - m) * (b - m), 0) / q.length); };
+
+// One layer's humps in units of its own spread, centred on the negative set, so every
+// layer shares one axis and the distance between humps reads the same on each row.
+// `fr` (from the original humps) keeps an edited layer on its original's axis.
+function shapeOf(row, fr) {
   if (!row || !(row.hi > row.lo)) return null;
   const pos = quantiles(row, 'pos'), neg = quantiles(row, 'neg');
   if (!pos && !neg) return null;
-  return { pos, neg, lo: row.lo, hi: row.hi };
+  if (!fr) {
+    const c = neg ? mean(neg) : mean(pos);
+    const v = ((pos ? sd(pos) ** 2 : 0) + (neg ? sd(neg) ** 2 : 0)) / ((pos ? 1 : 0) + (neg ? 1 : 0));
+    fr = { c, s: Math.sqrt(v) || (row.hi - row.lo) / 8 || 1 };
+  }
+  const z = (q) => q && q.map((x) => (x - fr.c) / fr.s);
+  return { pos: z(pos), neg: z(neg), fr };
+}
+
+// Shared axis for all layers: the humps' bulk with a margin.
+function axisOf(shapes) {
+  let lo = Infinity, hi = -Infinity;
+  for (const sh of shapes) {
+    if (!sh) continue;
+    for (const q of [sh.pos, sh.neg]) if (q) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[Q - 2]); }
+  }
+  if (!(hi > lo)) return [-4, 4];
+  const m = Math.max(0.6, (hi - lo) * 0.06);
+  return [lo - m, hi + m];
 }
 
 function mix(a, b, t) {
@@ -54,7 +78,7 @@ function mix(a, b, t) {
   if (!b || t >= 1) return t >= 1 ? b : a;
   if (t <= 0) return a;
   const m = (x, y) => (x && y ? x.map((v, k) => lerp(v, y[k], t)) : t < 0.5 ? x : y);
-  return { pos: m(a.pos, b.pos), neg: m(a.neg, b.neg), lo: lerp(a.lo, b.lo, t), hi: lerp(a.hi, b.hi, t) };
+  return { pos: m(a.pos, b.pos), neg: m(a.neg, b.neg), fr: b.fr };
 }
 
 const KERNEL = (() => {
@@ -165,7 +189,8 @@ export function mount(el, ctx) {
   let from = [], to = [], t = 1, anim = 0;
   let measured = false; // a result is displayed
   const cache = new Map(); // probe|edits -> hist
-  let scale = []; // per layer density scale (fixed from original)
+  let axisFrom = [-4, 4], axisTo = [-4, 4]; // shared x axis, animated with the humps
+  let scale = 0; // density that fills one hump height
 
   /* ----- geometry and svg nodes ----- */
   let W = 0, H = 0, pitch = 16, top0 = 40, lift = 40, DX = GUTTER + 4;
@@ -255,22 +280,24 @@ export function mount(el, ctx) {
     return close ? p + `L${x1} ${y}Z` : p;
   }
 
-  function domain(i) {
-    const o = orig[i], a = from[i], b = to[i];
-    let lo = Infinity, hi = -Infinity;
-    for (const x of [o, a, b]) if (x) { lo = Math.min(lo, x.lo); hi = Math.max(hi, x.hi); }
-    if (!(hi > lo)) return null;
-    const m = (hi - lo) * 0.06;
-    return [lo - m, hi + m];
+  const axisNow = () => { const k = ease(t); return [lerp(axisFrom[0], axisTo[0], k), lerp(axisFrom[1], axisTo[1], k)]; };
+
+  function rescale() {
+    let m = 0;
+    orig.forEach((sh, i) => {
+      const b = sh || to[i];
+      if (b) m = Math.max(m, ...density(b.pos, axisTo[0], axisTo[1]), ...density(b.neg, axisTo[0], axisTo[1]));
+    });
+    scale = m || 1;
   }
 
   function paintHumps() {
+    const dom = axisNow();
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i], y = baseY(i);
-      const dom = domain(i);
       const tt = clamp((t * (1 + n * 0.012)) - i * 0.012, 0, 1);
       const cur = mix(from[i], to[i], ease(tt));
-      if (!dom || !cur) {
+      if (!cur) {
         for (const p of [r.occ, r.negFill, r.pos, r.ghost, r.neg]) p.setAttribute('d', '');
         const sp = probe?.separation?.[i];
         const [x0, x1] = xs();
@@ -280,11 +307,7 @@ export function mount(el, ctx) {
       r.bar.setAttribute('width', 0);
       const dp = density(cur.pos, dom[0], dom[1]);
       const dn = density(cur.neg, dom[0], dom[1]);
-      if (!scale[i]) {
-        const base = orig[i] || cur;
-        scale[i] = Math.max(1e-9, ...density(base.pos, dom[0], dom[1]), ...density(base.neg, dom[0], dom[1]));
-      }
-      const sc = scale[i];
+      const sc = scale;
       const top = dp.map((v, k) => Math.max(v, dn[k]));
       const showGhost = measured && orig[i];
       let dg = null;
@@ -386,19 +409,24 @@ export function mount(el, ctx) {
 
   function show(hist, animate) {
     const target = [];
-    for (let i = 0; i < n; i++) target.push(hist ? shapeOf(rowOf(hist, i)) || orig[i] : orig[i]);
+    for (let i = 0; i < n; i++) target.push(hist ? shapeOf(rowOf(hist, i), orig[i]?.fr) || orig[i] : orig[i]);
+    const axisWas = axisNow();
     from = animate ? current() : target;
     to = target;
     measured = !!hist;
+    axisFrom = animate ? axisWas : null;
+    axisTo = axisOf([...orig, ...target]);
+    axisFrom = axisFrom || axisTo;
+    rescale();
     cancelAnimationFrame(anim);
-    if (!animate || reduced()) { t = 1; from = target; paint(); return; }
+    if (!animate || reduced()) { t = 1; from = target; axisFrom = axisTo; paint(); return; }
     t = 0;
     const t0 = performance.now(), dur = 720;
     const step = (now) => {
       t = clamp((now - t0) / dur, 0, 1);
       paintHumps();
       if (t < 1) anim = requestAnimationFrame(step);
-      else { from = to; paintReadout(); }
+      else { from = to; axisFrom = axisTo; paintReadout(); }
     };
     paintGutter();
     paintReadout();
@@ -410,11 +438,12 @@ export function mount(el, ctx) {
     probeId = id;
     orig = [];
     for (let i = 0; i < n; i++) orig.push(shapeOf(rowOf(p?.hist, i)));
-    scale = [];
     from = orig.slice();
     to = orig.slice();
     t = 1;
     measured = false;
+    axisFrom = axisTo = axisOf(orig);
+    rescale();
   }
 
   /* ----- humps job ----- */

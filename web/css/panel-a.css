@@ -54,7 +54,7 @@
 .pa-svg .ept.editing .pip.on .bar { fill: var(--accent); stroke: var(--accent); }
 .pa-svg .ept.editing .pip { cursor: pointer; }
 .pa-svg .ept.editing .pip:hover .bar { stroke: var(--fg); stroke-width: 1.5; }
-.pa-svg .ept-n { font: 500 12px var(--font-mono); fill: var(--muted); }
+.pa-svg .ept-n { font: 500 12px var(--font-label); fill: var(--muted); }
 
 /* Probe separation: a lit readout strip along the column */
 .pa-svg .sep .win { fill: var(--bezel); stroke: #14181b; }
@@ -156,6 +156,10 @@
 .pa-try .try { gap: var(--s-2); }
 .pa-try .try-in textarea { min-height: 38px; }
 .pa-try .reply { min-height: 56px; max-height: 140px; }
+
+/* A short panel: fields and try-it scroll together, so no field is squeezed. */
+.pa.short .pa-right { grid-template-rows: auto auto; overflow: auto; align-content: start; }
+.pa.short .pa-ctl { overflow: visible; }
 
 @container (max-width: 760px) {
   .pa-ctl { padding: var(--s-3) var(--s-4); }

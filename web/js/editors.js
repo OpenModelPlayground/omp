@@ -132,10 +132,10 @@ export function mergeEditor(ctx, e) {
     I.blendBar({ label: 'Ratio', left: me, right: other, value: e.ratio ?? 0.3, onChange: (v) => up({ ratio: v }), key: 'ratio', onPickRight: pickOther }),
     sub('Attention', 'attn_ratio', 'attn'),
     sub('Experts', 'expert_ratio', 'xr'),
-    C.optional({
+    I.optionalInst({
       label: 'Layers', present: e.layers != null,
       onToggle: (on) => up({ layers: on ? [0, n - 1] : undefined }),
-      build: () => C.layerRange({ label: 'Layers', value: e.layers, n, onChange: (v) => up({ layers: v }), key: 'layers' }).lastChild,
+      build: () => C.layerRange({ label: 'Layers', value: e.layers || [0, n - 1], n, onChange: (v) => up({ layers: v }), key: 'layers' }),
     }),
   );
   return h('section.editor', { 'aria-label': editTitle(e.type) }, header(ctx, e), body);

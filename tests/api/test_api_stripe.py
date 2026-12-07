@@ -7,7 +7,7 @@ import time
 import uuid
 
 import boto3
-from conftest import Api
+from api_helpers import Api
 
 WEBHOOK_SECRET = "whsec_test_fake"
 

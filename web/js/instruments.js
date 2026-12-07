@@ -214,11 +214,13 @@ export function layerStrip({ label = 'Layers', n, value, peak, source, onChange,
   const peakKnob = h('span.ls-peak', { role: 'slider', tabIndex: 0, 'aria-label': 'Peak', 'aria-valuemin': 0, 'aria-valuemax': n - 1, title: 'Peak' });
   const envBox = h('div.ls-envbox', env, peakKnob);
   const cells = [];
-  const scale = h('div.scale.ls-scale', { style: { '--n': n }, 'aria-hidden': 'true' });
+  const scale = h('div.scale.ls-scale', { 'aria-hidden': 'true' });
+  scale.style.setProperty('--n', n);
   for (let i = 0; i < n; i++) { const c = h('i'); cells.push(c); scale.append(c); }
   const srcPin = h('span.ls-src', { role: 'slider', tabIndex: 0, 'aria-label': 'Source layer', 'aria-valuemin': 0, 'aria-valuemax': n - 1, title: 'Source layer' }, h('span.ls-src-tag', 'S'));
   const rail = h('div.ls-rail', srcPin);
-  const ticks = h('div.ticks', { style: { '--n': n }, 'aria-hidden': 'true' });
+  const ticks = h('div.ticks', { 'aria-hidden': 'true' });
+  ticks.style.setProperty('--n', n);
   for (let i = 0; i < n; i++) ticks.append(h('span', i % 6 === 0 || i === n - 1 ? String(i) : ''));
 
   const id = nextId('ls');
@@ -361,7 +363,8 @@ export function targetBlocks({ label = 'Targets', value, onChange, key = 'target
 export function expertGrid({ label = 'Experts', n, cols = 16, value, onChange, key = 'experts-grid' }) {
   const set = new Set(value || []);
   const cells = [];
-  const grid = h('div.xgrid', { role: 'group', style: { '--cols': cols }, 'data-k': key });
+  const grid = h('div.xgrid', { role: 'group', 'data-k': key });
+  grid.style.setProperty('--cols', cols);
   for (let i = 0; i < n; i++) {
     const c = h('button.xcell', { type: 'button', tabIndex: i === (value?.[0] ?? 0) ? 0 : -1, 'aria-pressed': String(set.has(i)), 'aria-label': `Expert ${i}`, title: String(i), 'data-i': i });
     cells.push(c);
@@ -433,7 +436,8 @@ export function loopDiagram({ model, passes, range, onPasses, onRange }) {
   const W = n * 10, H = 46;
   const arcs = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'loop-arcs', 'aria-hidden': 'true' });
   const blocks = [];
-  const strip = h('div.loop-blocks', { role: 'group', 'aria-label': 'Loop range', style: { '--nb': nb } });
+  const strip = h('div.loop-blocks', { role: 'group', 'aria-label': 'Loop range' });
+  strip.style.setProperty('--nb', nb);
   for (let i = 0; i < nb; i++) {
     const cellsIn = h('span.loop-cells', { 'aria-hidden': 'true' });
     for (let j = 0; j < blk; j++) cellsIn.append(h('i'));
@@ -601,7 +605,7 @@ export function optionalInst({ label, present, onToggle, build }) {
   const id = nextId('oi');
   const sw = h('button.chip', { type: 'button', 'aria-pressed': String(present), id, 'data-k': 'opt-' + label, onclick: () => onToggle(!present) }, label);
   const inner = build(!present);
-  const ctl = inner.querySelector(':scope > :not(.lbl)') || inner;
+  const ctl = inner.lastElementChild || inner;
   const f = h('div.field.row.inst.opt-inst', { class: present ? '' : 'absent' }, h('span.lbl', sw), ctl);
   return f;
 }

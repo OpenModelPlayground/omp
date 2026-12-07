@@ -2,8 +2,8 @@
 
 import boto3
 import pytest
+from api_helpers import PASSWORD, Api
 from botocore.exceptions import ClientError
-from conftest import PASSWORD, Api
 from omp_api import db
 from test_api_jobs import CHAT, start, wait_job
 

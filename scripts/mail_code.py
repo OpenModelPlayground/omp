@@ -18,7 +18,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bootstrap_emulator import NAMES, use_emulator  # noqa: E402
+from bootstrap_emulator import NAMES, use_emulator
 
 SUITE = 0x0478  # AES-256-GCM, HKDF-SHA512, key commitment, no signature
 

@@ -27,6 +27,7 @@ MESSAGES = {
         ["role", "content"],
     ),
 }
+MAX_TOKENS = {"type": "integer", "minimum": 1, "maximum": 1024}
 TIERS = ["instant", "quick", "full", "custom"]
 INPUTS = {
     "probe": obj({"probe_id": ID}, ["probe_id"]),
@@ -40,11 +41,13 @@ INPUTS = {
             "messages": MESSAGES,
             "stack": STACK,
             "compare": {"type": "boolean"},
-            "max_tokens": {"type": "integer", "minimum": 1, "maximum": 1024},
+            "max_tokens": MAX_TOKENS,
         },
         ["messages", "stack"],
     ),
-    "agent": obj({"messages": MESSAGES, "stack": STACK}, ["messages", "stack"]),
+    "agent": obj(
+        {"messages": MESSAGES, "stack": STACK, "max_tokens": MAX_TOKENS}, ["messages", "stack"]
+    ),
     "tune": obj(
         {
             "stack": STACK,

@@ -45,11 +45,15 @@ def end(uid, lease_id, reason, used=0):
             {"#s": "status"},
             "lease_id = :lid AND #s IN (:a, :b)",
         ),
-        db.tx_update(*COUNT, "ADD active :m", {":m": -1}),
+        db.tx_update(*COUNT, "ADD active :m", {":m": -1, ":z": 0}, cond="active > :z"),
     ]
     if used:
         items.append(ledger_put(uid, "usage", -used, lease_id, t))
-    return db.transact(items) is None
+    codes = db.transact(items)
+    if codes and codes[0] != "ConditionalCheckFailed" and codes[1] == "ConditionalCheckFailed":
+        # The pool count is already zero: end the lease without taking it below zero.
+        codes = db.transact(items[:1] + items[2:])
+    return codes is None
 
 
 def ledger_put(uid, kind, credits, ref, t=None):

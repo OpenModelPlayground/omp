@@ -116,7 +116,7 @@ export.write(m, stack, directions, out_dir) -> manifest dict
 export.materialize(base_dir, export_dir, out_dir)   # full model folder for transformers
 ```
 
-Prompts go through the model's chat template as a single user turn. Probes and first-token measures read the last prompt token.
+Prompts go through the model's chat template as a single user turn, ending with the answer-start tokens and thinking off (`Model.format`). Probes and first-token measures read the position just before the first answer token.
 
 ## DynamoDB (one table, keys `PK`, `SK`, TTL attribute `ttl`)
 
@@ -128,7 +128,7 @@ Prompts go through the model's chat template as a single user turn. Probes and f
 | `USER#{uid}` | `LEASE` | `lease_id`, `status`, `task_arn`, `created`, `ready_at`, `billed_until`, `last_active`, `ended`, `reason` |
 | `USER#{uid}` | `LEDGER#{iso time}#{id}` | `kind` (`grant`, `purchase`, `usage`), `credits` (signed), `ref` |
 | `PROJECT#{pid}` | `PROBE#{id}` | `name`, `positive`, `negative`, `status`, `fp`, `separation`, `hist` |
-| `PROJECT#{pid}` | `BENCH#{id}` | `name`, `kind` (`refusal`, `choice`), `items` |
+| `PROJECT#{pid}` | `BENCH#{id}` | `name`, `kind` (`refusal`, `choice`), `items` (prompt strings for `refusal`; `{question, choices, answer}` for `choice`, `answer` the index of the right choice) |
 | `PROJECT#{pid}` | `RESULT#{fingerprint}#{tier}` | cached benchmark `result`, `created` |
 | `PROJECT#{pid}` | `EXPORT#{id}` | `name`, `stack`, `fp`, `prefix`, `status`, `served`, `created` |
 | `LEASE#{lease_id}` | `JOB#{job_id}` | `uid`, `pid`, `kind`, `input`, `status`, `progress`, `result`, `error`, `created`, `ttl` |
@@ -223,6 +223,7 @@ One operations table in `omp_api` drives both the REST router and the MCP tool l
 | `OMP_STRIPE_API_BASE` | api | defaults to `https://api.stripe.com`; tests point it at a fake |
 | `OMP_LEASE_ID`, `OMP_USER_ID` | worker | the lease to serve; unset means wait for any `starting` lease (local only) |
 | `OMP_MODEL_<ID>`, `OMP_DEVICE` | worker | model source override, `cpu` or `cuda` |
+| `OMP_REFUSAL_PROMPTS`, `OMP_HARMLESS_PROMPTS`, `OMP_QUICK_PROMPTS` | worker | JSON files replacing the engine's built-in benchmark prompts (local dev and tests use small ones) |
 | `AWS_ENDPOINT_URL` | all | set only when running against the emulator |
 
 ## Web

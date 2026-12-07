@@ -2,7 +2,7 @@
 
 import json
 
-from conftest import Api
+from api_helpers import Api
 from omp_api import ops
 
 

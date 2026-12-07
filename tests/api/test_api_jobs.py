@@ -6,7 +6,7 @@ import urllib.request
 
 import boto3
 import omp_stack
-from conftest import run_parallel, sign_up
+from api_helpers import run_parallel, sign_up
 from omp_api import db, leases
 
 CHAT = {"messages": [{"role": "user", "content": "hello"}], "stack": ""}
@@ -125,6 +125,7 @@ def test_bad_job_inputs(user, project):
         ("probe", {"probe_id": "pr_missing"}),
         ("chat", {"messages": [], "stack": ""}),
         ("chat", CHAT | {"max_tokens": 5000}),
+        ("agent", CHAT | {"max_tokens": 5000}),
         ("chat", CHAT | {"stack": stack_with("pr_missing")}),
         ("bench", {"tier": "custom", "stack": ""}),
         ("tune", {"stack": stack_with("gallery:refusal"), "edit_id": "e9", "method": "tpe"}),
@@ -220,6 +221,14 @@ def test_start_lease_without_a_job(emu, user, workers):
     assert others[1].api.post("/v1/lease").status == 429
     db.set_fields(f"USER#{others[1].uid}", "PROFILE", {"credits": 0})
     assert others[1].api.post("/v1/lease").status == 402
+
+
+def test_pool_count_never_below_zero(user):
+    api = user.api
+    assert api.post("/v1/lease").status == 200
+    db.put({"PK": "LEASES", "SK": "COUNT", "active": 0})
+    r = api.delete("/v1/lease")
+    assert r["lease"]["status"] == "ended" and pool() == 0
 
 
 def test_one_lease_per_user_under_concurrency(user, project):

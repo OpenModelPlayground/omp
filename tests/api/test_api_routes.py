@@ -4,7 +4,7 @@ import base64
 import json
 
 import boto3
-from conftest import PASSWORD, Api, sign_up
+from api_helpers import PASSWORD, Api, sign_up
 
 EDITS = [
     {

@@ -197,7 +197,13 @@ class FakeWorker(threading.Thread):
         return {"text": text}
 
     def do_agent(self, job, data):
-        return {"steps": [{"type": "answer", "text": "done"}]}
+        steps = [
+            {"type": "call", "name": "calculator", "args": {"expression": "17*23"}},
+            {"type": "result", "name": "calculator", "content": "391"},
+            {"type": "text", "text": "17 times 23 is 391."},
+        ]
+        db.set_fields(job["PK"], job["SK"], {"progress": {"steps": steps[:2]}})
+        return {"steps": steps}
 
     def do_tune(self, job, data):
         trials = [
