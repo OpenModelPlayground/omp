@@ -16,6 +16,7 @@ engine = [
   "scipy",
   "tomli-w",
   "accelerate",
+  "wasmtime>=51",
 ]
 worker = ["boto3"]
 dev = ["pytest", "ruff", "boto3"]

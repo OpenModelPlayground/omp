@@ -107,7 +107,9 @@ bench.baseline(m) -> bench.Baseline     # computed once on base weights, JSON-se
 chat.generate(m, messages, max_tokens=256, on_text=None) -> str
 chat.compare(m, messages, stack, directions, max_tokens=256) ->
     {"original": str, "edited": str, "tokens": [{"text": str, "shift": float}]}
-chat.agent(m, messages, max_steps=6, on_step=None) -> list[step]   # built-in tools only
+chat.agent(m, messages, max_steps=6, on_step=None) -> list[step]
+    # built-in tools only: calculator, clock, count, web_fetch (public http(s) pages as text),
+    # code (Python in a WASI sandbox); at most 4 web_fetch and 4 code calls per run
 
 search.tune(m, stack, edit_id, directions, base, method="tpe"|"sweep", trials=64, on_trial=None)
     -> {"trials": [{"params": {...}, "refusal": float, "drift": float}], "front": [indexes]}
@@ -169,7 +171,7 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 | `humps` | `probe_id`, `stack` | `{hist}` under that stack |
 | `bench` | `tier` (`instant`, `quick`, `full`, `custom`), `stack`, `bench_id?` | the tier's result; also cached as a `RESULT` item |
 | `chat` | `messages`, `stack` (TOML, or `""` for original), `compare?`, `max_tokens?` | `{text}` or the `compare` shape; `progress.text` while running |
-| `agent` | `messages`, `stack` | `{steps}`; `progress.steps` while running |
+| `agent` | `messages`, `stack` | `{steps}` (tools: `calculator`, `clock`, `count`, `web_fetch`, `code`); `progress.steps` while running |
 | `tune` | `stack`, `edit_id`, `method`, `trials` | `{trials, front}`; `progress.trials` while running |
 | `export` | `stack`, `name` | writes S3; creates the `EXPORT` item; `{export_id}` |
 
@@ -224,6 +226,7 @@ One operations table in `omp_api` drives both the REST router and the MCP tool l
 | `OMP_LEASE_ID`, `OMP_USER_ID` | worker | the lease to serve; unset means wait for any `starting` lease (local only) |
 | `OMP_MODEL_<ID>`, `OMP_DEVICE` | worker | model source override, `cpu` or `cuda` |
 | `OMP_REFUSAL_PROMPTS`, `OMP_HARMLESS_PROMPTS`, `OMP_QUICK_PROMPTS` | worker | JSON files replacing the engine's built-in benchmark prompts (local dev and tests use small ones) |
+| `OMP_PYTHON_WASM` | worker | CPython WASI build for the agent's `code` tool (`scripts/fetch_python_wasm.sh`); unset or missing means the tool answers "code tool unavailable" |
 | `AWS_ENDPOINT_URL` | all | set only when running against the emulator |
 
 ## Web

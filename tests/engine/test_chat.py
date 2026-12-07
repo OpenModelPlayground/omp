@@ -95,3 +95,23 @@ def test_agent_max_steps(m):
 def test_agent_with_model(m):
     steps = chat.agent(m, MESSAGES, max_steps=2, max_tokens=4)
     assert 1 <= len(steps) <= 4
+
+
+def test_tool_schemas():
+    names = [t["function"]["name"] for t in chat.TOOLS]
+    assert names == ["calculator", "clock", "count", "web_fetch", "code"]
+    assert chat.run_tool("web_fetch", {"url": 5}).startswith("error")
+    assert chat.run_tool("web_fetch", {}).startswith("error")
+    assert chat.run_tool("web_fetch", {"url": "http://169.254.169.254/"}).startswith("error")
+    assert chat.run_tool("code", {"python": ["x"]}).startswith("error")
+
+
+def test_agent_limits_fetch_and_code(m, monkeypatch):
+    calls = []
+    monkeypatch.setattr(chat, "web_fetch", lambda url: calls.append(url) or "x" * 50_000)
+    call = 'web_fetch<|content_invoke_tool_json|>{"name":"web_fetch","args":{"url":"https://a.test/"}}<|end_message|>'
+    steps = chat.agent(m, MESSAGES, max_steps=6, generate_fn=lambda p: call)
+    results = [s["content"] for s in steps if s["type"] == "result"]
+    assert len(calls) == chat.LIMITS["web_fetch"] == 4
+    assert all(len(r) == chat.MAX_RESULT for r in results[:4])
+    assert all(r.startswith("error: web_fetch can be used 4 times") for r in results[4:])

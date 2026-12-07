@@ -79,6 +79,9 @@ jobs:
           python -c "from huggingface_hub import snapshot_download; \
             snapshot_download('hf-internal-testing/tiny-inkling2-mini', local_dir='.dev/tiny-inkling')"
 
+      - name: Download CPython WASI build for the code tool
+        run: scripts/fetch_python_wasm.sh
+
       - name: Run tests
         # Real credentials are never present in this job; tests that use AWS go to the emulator.
         env:
