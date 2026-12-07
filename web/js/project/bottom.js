@@ -222,7 +222,7 @@ export function mountBottom(el, ctx) {
         pane.querySelector('.tune-wrap').hidden = !has;
         if (!t) {
           const dirs = state.edits.filter((e) => e.type === 'direction');
-          if (dirs.length) empty.append(key('Open direction edit', () => store.open(`edit:${dirs[0].id}`)));
+          if (dirs.length) empty.append(key('Open edit', () => store.open(`edit:${dirs[0].id}`)));
           return;
         }
         const edit = state.edits.find((e) => e.id === t.editId);

@@ -469,6 +469,13 @@ test('project layout persists', async (size) => {
   await t.close();
 });
 
+test('missing variant falls back to plain', async (size) => {
+  const t = await open(PROJ + '&panel=b', { size });
+  await t.page.waitForSelector('.editor [data-k="strength"]');
+  check('plain editor shown', await t.page.isVisible('.plain .try'));
+  await t.close();
+});
+
 test('keyboard focus', async (size) => {
   const t = await open(PROJ, { size });
   const { page } = t;

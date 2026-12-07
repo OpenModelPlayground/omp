@@ -34,7 +34,7 @@ function setParam(k, v) {
 /* ---------- layout ---------- */
 
 const LKEY = 'omp.layout';
-const sizes = { side: 300, bottom: 260, ...JSON.parse(localStorage.getItem(LKEY) || '{}') };
+const sizes = { side: 300, bottom: Math.round(Math.max(160, Math.min(280, innerHeight * 0.3))), ...JSON.parse(localStorage.getItem(LKEY) || '{}') };
 const applySizes = () => {
   main.style.setProperty('--side', sizes.side + 'px');
   main.style.setProperty('--bottom', sizes.bottom + 'px');
@@ -263,7 +263,7 @@ async function start() {
     const mod = await import(`../panels/${panelName}.js`);
     variant = mod.mount(variantEl, ctx);
   } catch (err) {
-    console.error(err);
+    console.warn(`panel ${panelName}:`, err.message);
     const mod = await import('../panels/plain.js');
     variant = mod.mount(variantEl, ctx);
   }

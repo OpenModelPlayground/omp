@@ -171,7 +171,7 @@ export function probeEditor(ctx, p) {
       ctx.store.setProbe(p.id, { separation: r?.separation, hist: r?.hist, status: 'ready' });
     } catch (e) { if (!e.cancelled) err.textContent = e.message; }
   }));
-  const use = key('Use in edit', () => ctx.store.addEdit('direction', { probe: p.id }), '', { 'data-k': 'use' });
+  const use = h('button.key', { type: 'button', 'data-k': 'use', onclick: () => ctx.store.addEdit('direction', { probe: p.id }) }, icon('direction'), 'Add edit');
   return h('section.editor.probe-ed', { 'aria-label': 'Probe' },
     h('header.ed-head', h('span.ed-icon', icon('probe')), name, h('span.grow'), err, run, use),
     h('div.ed-body',
@@ -205,7 +205,7 @@ export function probeResults(p) {
 export function galleryView(ctx, g) {
   return h('section.editor', { 'aria-label': 'Gallery probe' },
     h('header.ed-head', h('span.ed-icon', icon('gallery')), h('h2', g.name), h('span.grow'),
-      key('Use in edit', () => ctx.store.addEdit('direction', { probe: g.id }), 'primary', { 'data-k': 'use' })),
+      h('button.key.primary', { type: 'button', 'data-k': 'use', onclick: () => ctx.store.addEdit('direction', { probe: g.id }) }, icon('direction'), 'Add edit')),
     h('div.ed-body', probeResults(g)));
 }
 

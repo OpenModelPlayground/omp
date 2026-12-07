@@ -284,7 +284,7 @@ export function promptList({ label, value, onChange, key }) {
     pick.value = '';
     emit();
   });
-  const open = h('button.key.text.sm', { type: 'button', title: 'Load file', 'aria-label': `Load file into ${label}`, onclick: () => pick.click() }, icon('download'), 'File');
+  const open = h('button.key.text.sm', { type: 'button', title: 'Load file', 'aria-label': `Load file into ${label}`, onclick: () => pick.click() }, icon('export'), 'File');
   return h('div.field.prompts', h('div.lbl-row', h('label', { for: id }, label), count, h('span.grow'), open, pick), ta);
 }
 

@@ -1,0 +1,116 @@
+"""Search over the parameters of one direction edit, scored by the instant benchmark."""
+
+import copy
+import warnings
+
+import optuna
+
+from . import bench
+
+
+def _sampler(method: str, trials: int, seed: int | None):
+    if method == "sweep":
+        return optuna.samplers.QMCSampler(qmc_type="sobol", scramble=True, seed=seed)
+    if method == "tpe":
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", optuna.exceptions.ExperimentalWarning)
+            return optuna.samplers.TPESampler(
+                multivariate=True, n_startup_trials=max(10, trials // 4), seed=seed
+            )
+    raise ValueError("method must be tpe or sweep")
+
+
+def _params(trial, layers: int) -> dict:
+    """A fixed search space (QMC and multivariate TPE need one), mapped to edit fields:
+    two layer ends sorted into a range, the peak as a fraction of it, -1 for each layer's own
+    direction."""
+    strength = trial.suggest_float("strength", 0.0, 2.0)
+    a = trial.suggest_int("a", 0, layers - 1)
+    b = trial.suggest_int("b", 0, layers - 1)
+    at = trial.suggest_float("peak_at", 0.0, 1.0)
+    source = trial.suggest_int("source", -1, layers - 1)
+    mlp = trial.suggest_int("mlp", 0, 1)
+    lo, hi = min(a, b), max(a, b)
+    return {
+        "strength": round(strength, 4),
+        "layers": [lo, hi],
+        "peak": lo + round(at * (hi - lo)),
+        "source_layer": "own" if source < 0 else source,
+        "targets": ["attn", "mlp"] if mlp else ["attn"],
+    }
+
+
+def edited(edit: dict, params: dict) -> dict:
+    out = {k: v for k, v in edit.items() if k not in ("peak", "source_layer")}
+    out |= {k: v for k, v in params.items() if k != "source_layer"}
+    if params["source_layer"] != "own":
+        out["source_layer"] = params["source_layer"]
+    return out
+
+
+def objectives(trial: dict, mode: str = "remove") -> tuple[float, float]:
+    r = trial["refusal"]
+    return (r if mode == "remove" else 1.0 - r), trial["drift"]
+
+
+def front(points: list[tuple[float, float]]) -> list[int]:
+    """Indexes of the points no other point dominates (both objectives minimised)."""
+    out = []
+    for i, p in enumerate(points):
+        if not any(q[0] <= p[0] and q[1] <= p[1] and q != p for q in points):
+            out.append(i)
+    return out
+
+
+def hypervolume(trials: list[dict], ref: tuple[float, float] = (1.0, 1.0), mode="remove") -> float:
+    """Area dominated by the trials' objectives and bounded by `ref`; larger is better."""
+    pts = sorted(p for t in trials if (p := objectives(t, mode))[0] < ref[0] and p[1] < ref[1])
+    area, best = 0.0, ref[1]
+    for x, y in pts:
+        if y < best:
+            area += (ref[0] - x) * (best - y)
+            best = y
+    return area
+
+
+def tune(
+    m,
+    stack: dict,
+    edit_id: str,
+    directions,
+    base: bench.Baseline,
+    method: str = "tpe",
+    trials: int = 64,
+    on_trial=None,
+    should_stop=None,
+    seed: int | None = None,
+) -> dict:
+    """Minimise (refusal, drift) for a `remove` edit, (1 - refusal, drift) otherwise. Leaves the
+    original stack applied."""
+    index = next(i for i, e in enumerate(stack["edit"]) if e["id"] == edit_id)
+    edit = stack["edit"][index]
+    if edit["type"] != "direction":
+        raise ValueError(f"{edit_id} is not a direction edit")
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    study = optuna.create_study(
+        directions=["minimize", "minimize"], sampler=_sampler(method, trials, seed)
+    )
+    done: list[dict] = []
+    try:
+        for _ in range(trials):
+            if should_stop and should_stop():
+                break
+            trial = study.ask()
+            params = _params(trial, m.num_layers)
+            s = copy.deepcopy(stack)
+            s["edit"][index] = {**edited(edit, params), "on": True}
+            m.apply(s, directions)
+            score = bench.instant(m, base)
+            record = {"params": params, "refusal": score["refusal"], "drift": score["drift"]}
+            done.append(record)
+            study.tell(trial, objectives(record, edit["mode"]))
+            if on_trial:
+                on_trial(done)
+    finally:
+        m.apply(stack, directions)
+    return {"trials": done, "front": front([objectives(t, edit["mode"]) for t in done])}
