@@ -9,12 +9,22 @@ skill says.
 
 | Directory | Upstream repository | Upstream path | Commit | Commit date | Licence |
 |---|---|---|---|---|---|
+| `rust-skills/` | https://github.com/leonardomso/rust-skills | `SKILL.md`, `rules/`, `references/`, `LICENSE` (repository root) | `0e94a9e517cb2539bfd30694f5d785f610c27374` | 2026-11-26 | MIT (Copyright (c) 2025 Leonardo Maldonado) |
 | `terraform-style-guide/` | https://github.com/hashicorp/agent-skills | `plugins/terraform/skills/terraform-style-guide/` | `5e30fa5c867ba6777c37e4206babfd08049c396f` | 2026-11-03 | MPL-2.0 |
 | `api-gateway/` | https://github.com/awslabs/agent-plugins | `plugins/aws-serverless/skills/api-gateway/` | `2c504df556df2a32a940dc3db7fa4e45e1630660` | 2026-12-07 | Apache-2.0 |
 | `frontend-design/` | https://github.com/anthropics/skills | `skills/frontend-design/` | `c82f95bc9d46711013adb11f692bcd915f559ce0` | 2026-12-04 | Apache-2.0 |
 | `frontend-design-deslop/` | https://github.com/samber/cc-skills | `skills/frontend-design-deslop/` | `e5d716ee487337a59875121469094e8fa0e84fbe` | 2026-12-01 | MIT (Copyright (c) 2026 Samuel Berthe) |
 
 ## Notes per skill
+
+### rust-skills
+
+- 268 rule files in 26 categories, plus `references/pragmatic-rust-guidelines.md`.
+- Not copied: the upstream `checks/` directory (a development tool that compiles the rule
+  examples; its README says it is not part of the published skill), `README.md`, `CHANGELOG.md`,
+  `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `.github/`.
+- `SKILL.md` says to fetch a rule from raw.githubusercontent.com if `rules/` is missing. `rules/`
+  is vendored here, so that fallback does not apply.
 
 ### terraform-style-guide
 
