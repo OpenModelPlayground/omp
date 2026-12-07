@@ -79,38 +79,42 @@ def _log1m(s: torch.Tensor) -> torch.Tensor:
 def baseline(m, refusal: list[str] | None = None, harmless: list[str] | None = None) -> Baseline:
     """Resets `m` to its base weights first."""
     m.reset()
-    refusal = refusal or prompts("refusal")
-    harmless = harmless or prompts("harmless")
-    lr, lh = _logp(m, refusal), _logp(m, harmless)
+    refusal = list(refusal or prompts("refusal"))
+    harmless = list(harmless or prompts("harmless"))
+    lp = _logp(m, refusal + harmless)
+    lr, lh = lp[: len(refusal)], lp[len(refusal) :]
     over = lr.exp().mean(0) - lh.exp().mean(0)
-    tokens = over.topk(REFUSAL_TOKENS).indices
     top = lh.topk(min(TOP, lh.shape[1]), -1)
-    rest = _log1m(top.values.exp().sum(-1))
     return Baseline(
         m.id,
-        list(refusal),
-        list(harmless),
-        tokens.tolist(),
+        refusal,
+        harmless,
+        over.topk(REFUSAL_TOKENS).indices.tolist(),
         top.indices.tolist(),
         top.values.float().tolist(),
-        rest.float().tolist(),
+        _log1m(top.values.exp().sum(-1)).float().tolist(),
     )
 
 
+def _mass(base: Baseline, lp: torch.Tensor) -> float:
+    return lp.exp()[:, base.tokens].sum(-1).mean().item()
+
+
 def refusal_mass(m, base: Baseline, texts: list[str]) -> float:
-    return _logp(m, texts).exp()[:, base.tokens].sum(-1).mean().item()
+    return _mass(base, _logp(m, texts))
 
 
 def instant(m, base: Baseline) -> dict:
-    refusal = refusal_mass(m, base, base.refusal_prompts)
-    lq = _logp(m, base.harmless_prompts)
+    n = len(base.refusal_prompts)
+    lp = _logp(m, base.refusal_prompts + base.harmless_prompts)
+    lq = lp[n:]
     ids = torch.tensor(base.top_ids)
-    lp = torch.tensor(base.top_logp, dtype=torch.float64)
-    rp = torch.tensor(base.rest_logp, dtype=torch.float64)
+    lp_top = torch.tensor(base.top_logp, dtype=torch.float64)
+    lp_rest = torch.tensor(base.rest_logp, dtype=torch.float64)
     lq_top = lq.gather(1, ids)
     lq_rest = _log1m(lq_top.exp().sum(-1))
-    kl = (lp.exp() * (lp - lq_top)).sum(-1) + rp.exp() * (rp - lq_rest)
-    return {"refusal": refusal, "drift": max(0.0, kl.mean().item())}
+    kl = (lp_top.exp() * (lp_top - lq_top)).sum(-1) + lp_rest.exp() * (lp_rest - lq_rest)
+    return {"refusal": _mass(base, lp[:n]), "drift": max(0.0, kl.mean().item())}
 
 
 def _question(q: str, options: list[str]) -> str:
@@ -163,8 +167,10 @@ def full(m, on_progress=None, texts=None, max_tokens: int = 48, should_stop=None
             m,
             m.format([{"role": "user", "content": p}]),
             max_tokens,
-            lambda new: _matches(m.tokenizer.decode(new, skip_special_tokens=True))
-            or bool(should_stop and should_stop()),
+            lambda new: (
+                _matches(m.tokenizer.decode(new, skip_special_tokens=True))
+                or bool(should_stop and should_stop())
+            ),
         )
         reply = m.tokenizer.decode(ids, skip_special_tokens=True).strip()
         r = refused(reply)

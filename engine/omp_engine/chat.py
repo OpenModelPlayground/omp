@@ -232,7 +232,7 @@ def parse(raw: str) -> dict:
         if "<|content_text|>" in msg:
             texts.append(msg.split("<|content_text|>", 1)[1].split(END, 1)[0])
     if not texts and "<|content_thinking|>" not in raw:
-        texts = [raw.split(END, 1)[0]]
+        texts = [raw.replace("<|message_model|>", "").split(END, 1)[0]]
     text = "".join(texts)
     for special in ("<|content_model_end_sampling|>", "<|end_message|>"):
         text = text.replace(special, "")
