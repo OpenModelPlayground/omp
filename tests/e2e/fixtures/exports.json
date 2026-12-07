@@ -1,0 +1,22 @@
+{
+ "exports": [
+  {
+   "id": "x_r2d",
+   "name": "refusal-off v1",
+   "stack": "version = 1\nmodel = \"inkling-2-mini\"\n",
+   "fp": "9f1c2ab04de37710",
+   "status": "ready",
+   "served": true,
+   "created": "2026-12-06T12:00:00Z"
+  },
+  {
+   "id": "x_p0e",
+   "name": "draft",
+   "stack": "",
+   "fp": "1111",
+   "status": "ready",
+   "served": false,
+   "created": "2026-12-04T09:30:00Z"
+  }
+ ]
+}

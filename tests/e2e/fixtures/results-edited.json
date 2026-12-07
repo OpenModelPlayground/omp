@@ -1,0 +1,17 @@
+{
+ "results": [
+  {
+   "tier": "instant",
+   "result": {
+    "refusal": 0.08,
+    "drift": 0.041
+   }
+  },
+  {
+   "tier": "quick",
+   "result": {
+    "accuracy": 0.712
+   }
+  }
+ ]
+}

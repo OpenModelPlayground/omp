@@ -1,0 +1,49 @@
+{
+ "credits": 41250,
+ "packs": [
+  {
+   "id": "small",
+   "credits": 3600,
+   "price": 500,
+   "currency": "usd"
+  },
+  {
+   "id": "medium",
+   "credits": 18000,
+   "price": 2000,
+   "currency": "usd"
+  },
+  {
+   "id": "large",
+   "credits": 72000,
+   "price": 7000,
+   "currency": "usd"
+  }
+ ],
+ "ledger": [
+  {
+   "time": "2026-12-07T13:10:00Z",
+   "kind": "usage",
+   "credits": -1840,
+   "ref": "l_9"
+  },
+  {
+   "time": "2026-12-06T18:02:00Z",
+   "kind": "purchase",
+   "credits": 18000,
+   "ref": "cs_1"
+  },
+  {
+   "time": "2026-12-05T11:20:00Z",
+   "kind": "usage",
+   "credits": -2910,
+   "ref": "l_8"
+  },
+  {
+   "time": "2026-12-01T09:00:00Z",
+   "kind": "grant",
+   "credits": 3600,
+   "ref": "signup"
+  }
+ ]
+}

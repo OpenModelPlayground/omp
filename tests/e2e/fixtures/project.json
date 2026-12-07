@@ -1,0 +1,64 @@
+{
+ "id": "p_k3v9q2",
+ "name": "Refusal off, keep maths",
+ "model": "inkling-2-mini",
+ "edits": [
+  {
+   "id": "e1",
+   "type": "direction",
+   "on": true,
+   "probe": "pr_7hq2",
+   "mode": "remove",
+   "strength": 1.0,
+   "layers": [
+    8,
+    14
+   ],
+   "peak": 11,
+   "targets": [
+    "attn"
+   ]
+  },
+  {
+   "id": "e2",
+   "type": "expert",
+   "on": true,
+   "layers": [
+    12,
+    12
+   ],
+   "experts": [
+    3,
+    17
+   ],
+   "mode": "mute",
+   "amount": 1.0
+  },
+  {
+   "id": "e3",
+   "type": "structure",
+   "on": false,
+   "loop_passes": 2,
+   "loop_range": [
+    6,
+    18
+   ],
+   "experts_per_token": 6
+  },
+  {
+   "id": "e4",
+   "type": "merge",
+   "on": true,
+   "with": "caveling-2-mini",
+   "ratio": 0.3,
+   "attn_ratio": 0.5,
+   "layers": [
+    0,
+    23
+   ]
+  }
+ ],
+ "stack": "",
+ "fp": "9f1c2ab04de37710",
+ "base_fp": "0000base0000base"
+}
