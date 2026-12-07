@@ -1,7 +1,7 @@
 """Worker tests. Everything talks to a local AWS Emulator only: real AWS credentials are removed
 before boto3 is used, and the run stops if the endpoint is not 127.0.0.1.
 
-`OMP_TEST_EMULATOR_PORT` (default 9497) picks the emulator; one is started if none answers."""
+`OMP_TEST_EMULATOR_PORT` (default 9297) picks the emulator; one is started if none answers."""
 
 import atexit
 import json
@@ -19,7 +19,7 @@ import pytest
 from worker_helpers import Env, Serving
 
 ROOT = Path(__file__).resolve().parents[2]
-PORT = int(os.environ.get("OMP_TEST_EMULATOR_PORT") or 9497)
+PORT = int(os.environ.get("OMP_TEST_EMULATOR_PORT") or 9297)
 HOME = Path.home() / ".aws" / "emulator" / str(PORT)
 TABLE = BUCKET = "omp-worker-tests"
 TINY = ROOT / ".dev" / "tiny-inkling"
