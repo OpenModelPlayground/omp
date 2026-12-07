@@ -10,7 +10,7 @@
   const css = document.createElement('style');
   css.textContent = `
     #fb, #fb * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }
-    #fb { position: fixed; right: 12px; bottom: 12px; z-index: 99999; width: 300px; color: #111; }
+    #fb { position: fixed; right: 12px; bottom: 12px; z-index: 99999; width: 420px; color: #111; }
     #fb button { cursor: pointer; border: 1px solid #111; background: #fff; color: #111; padding: 5px 10px; }
     #fb button.on { background: #111; color: #fff; }
     #fb .bar { display: flex; gap: 6px; justify-content: flex-end; }
@@ -30,7 +30,17 @@
   const copy = el('button', { textContent: 'Copy all' });
   const clear = el('button', { textContent: 'Clear' });
   const list = el('ol');
-  root.append(el('div', { className: 'bar' }, pick, copy, clear), list);
+  const bar = el('div', { className: 'bar' }, pick, copy, clear);
+  if (page === 'index.html') {
+    let cur = 'plain';
+    try { cur = localStorage.getItem('omp.panel') || 'plain'; } catch {}
+    for (const v of ['c', 'b', 'a', 'plain']) {
+      const b = el('button', { textContent: v === 'plain' ? 'Plain' : v.toUpperCase(), className: v === cur ? 'on' : '' });
+      b.onclick = () => { try { localStorage.setItem('omp.panel', v); } catch {} location.reload(); };
+      bar.prepend(b);
+    }
+  }
+  root.append(bar, list);
 
   function describe(t) {
     const parts = [];

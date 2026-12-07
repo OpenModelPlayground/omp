@@ -13,6 +13,11 @@ const fixtures = {};
 for (const f of readdirSync(path.join(here, 'fixtures'))) {
   fixtures[f.replace('.json', '')] = JSON.parse(readFileSync(path.join(here, 'fixtures', f), 'utf8'));
 }
+// Sample humps that drift apart with each layer's separation, so the per-layer pictures differ.
+const bell = (c) => Array.from({ length: 32 }, (_, i) => Math.round(40 * Math.exp(-((i - c) ** 2) / 18)));
+for (const p of fixtures.probes.probes) {
+  if (p.separation) p.hist = p.separation.map((sep) => ({ lo: -4, hi: 6, neg: bell(10), pos: bell(10 + 13 * sep) }));
+}
 const mock = readFileSync(path.join(here, 'mock.mjs'), 'utf8')
   .replace(/^import .*$/gm, '')
   .replace(/^const dir = .*$/m, '')
@@ -57,6 +62,7 @@ const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.is
 for (const f of walk(out).filter((f) => /\.(html|js)$/.test(f) && !/(preview|picker)\.js$/.test(f))) {
   let s = readFileSync(f, 'utf8');
   s = s.replaceAll('index.html', 'dashboard.html').replaceAll('project.html', 'index.html');
+  s = s.replace("q.get('panel')) ? q.get('panel')", "q.get('panel') || localStorage.getItem('omp.panel')) ? (q.get('panel') || localStorage.getItem('omp.panel'))");
   s = s.replace("const pid = q.get('id');", `const pid = q.get('id') || '${fixtures.project.id}';`);
   s = s.replace('<script src="config.js"></script>', '<script src="config.js"></script>\n<script src="preview.js"></script>\n<script src="picker.js"></script>');
   writeFileSync(f, s);
