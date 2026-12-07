@@ -28,7 +28,6 @@ jobs:
       TF_INPUT: "false"
       TF_VAR_aws_region: ${{ vars.AWS_REGION }}
       TF_VAR_gpu_instance_type: ${{ vars.GPU_INSTANCE_TYPE }}
-      TF_VAR_terraform_state_bucket: ${{ vars.TF_STATE_BUCKET }}
     steps:
       - uses: actions/checkout@v7
 
