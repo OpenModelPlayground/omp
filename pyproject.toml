@@ -15,6 +15,7 @@ engine = [
   "optuna>=4",
   "scipy",
   "tomli-w",
+  "accelerate",
 ]
 worker = ["boto3"]
 dev = ["pytest", "ruff", "boto3"]
