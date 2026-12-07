@@ -8,7 +8,7 @@ import pytest
 import torch
 from engine_helpers import TINY
 from omp_engine import Model, export
-from test_edits import PROMPTS, stack
+from test_edits import PROMPTS, doc
 from transformers import AutoConfig, AutoTokenizer, Inkling2LoopForConditionalGeneration
 
 
@@ -52,7 +52,7 @@ def test_loop_range(big, loop_range, tmp_path):
     query = big.lm.message_input.query.clone()
     assert big.loop == (6, 18, 3) and visits(big) == 48
 
-    s = stack({"type": "structure", "loop_range": loop_range, "loop_passes": 2})
+    s = doc({"type": "structure", "loop_range": loop_range, "loop_passes": 2})
     export.write(big, s, None, tmp_path / "x")
     assert big.loop == (*loop_range, 2) and visits(big) == 30
     start = loop_range[0] - 6

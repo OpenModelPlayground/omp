@@ -59,7 +59,7 @@ export function createStore(pid) {
   const subs = new Set();
   const past = [];
   const future = [];
-  let version = 0; // bumps on every local stack change
+  let version = 0; // bumps on every local toml change
   let saved = 0; // version the server has confirmed
   let inflight = null;
 
@@ -79,7 +79,7 @@ export function createStore(pid) {
     ]);
     const p = project.project || project;
     set({
-      project: { id: p.id || pid, name: p.name, model: p.model, stack: p.stack, fp: p.fp, base_fp: p.base_fp },
+      project: { id: p.id || pid, name: p.name, model: p.model, toml: p.toml, fp: p.fp, base_fp: p.base_fp },
       edits: clone(p.edits || []),
       probes: listOf(probes, 'probes'),
       gallery: normGallery(gallery),
@@ -89,7 +89,7 @@ export function createStore(pid) {
     return state;
   }
 
-  /* ---- stack edits ---- */
+  /* ---- toml edits ---- */
 
   function commit(edits) {
     past.push(clone(state.edits));
@@ -192,7 +192,7 @@ export function createStore(pid) {
       const p = r && (r.project || r);
       saved = v;
       const patch = { saving: false, saveError: null };
-      if (p && v === version) patch.project = { ...state.project, stack: p.stack ?? state.project.stack, fp: p.fp ?? state.project.fp };
+      if (p && v === version) patch.project = { ...state.project, toml: p.toml ?? state.project.toml, fp: p.fp ?? state.project.fp };
       set(patch);
     } catch (e) {
       set({ saving: false, saveError: e.message });
@@ -206,13 +206,13 @@ export function createStore(pid) {
   async function flush() {
     scheduleSave.cancel();
     await save();
-    return state.project.stack;
+    return state.project.toml;
   }
 
   async function saveText(text) {
     scheduleSave.cancel();
     await save().catch(() => {});
-    const r = await api.updateProject(pid, { stack: text });
+    const r = await api.updateProject(pid, { toml: text });
     const p = r.project || r;
     past.push(clone(state.edits));
     future.length = 0;
@@ -220,16 +220,16 @@ export function createStore(pid) {
     saved = version;
     set({
       edits: clone(p.edits || state.edits),
-      project: { ...state.project, stack: p.stack ?? text, fp: p.fp ?? state.project.fp },
+      project: { ...state.project, toml: p.toml ?? text, fp: p.fp ?? state.project.fp },
       saveError: null,
     });
   }
 
-  async function reloadStack() {
+  async function reloadEdits() {
     const p = await api.getProject(pid);
     const q = p.project || p;
-    set({ project: { ...state.project, stack: q.stack, fp: q.fp } });
-    return q.stack;
+    set({ project: { ...state.project, toml: q.toml, fp: q.fp } });
+    return q.toml;
   }
 
   async function rename(name) {
@@ -359,7 +359,7 @@ export function createStore(pid) {
 
   return {
     get, set, subscribe, load,
-    addEdit, updateEdit, removeEdit, moveEdit, toggleEdit, undo, redo, flush, saveText, reloadStack, rename,
+    addEdit, updateEdit, removeEdit, moveEdit, toggleEdit, undo, redo, flush, saveText, reloadEdits, rename,
     addProbe, updateProbe, flushProbe, removeProbe, setProbe, reloadProbes, reloadBenches,
     addBench, updateBench, flushBench, removeBench,
     open: openRef, close: closeRef, select: openRef,

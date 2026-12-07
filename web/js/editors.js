@@ -307,8 +307,8 @@ export function tryIt(ctx) {
     run.setAttribute('aria-busy', 'true');
     run.textContent = 'Stop';
     try {
-      const stack = await ctx.store.flush();
-      job = await ctx.jobs.start('chat', { messages: [{ role: 'user', content: text }], stack, compare: true, max_tokens: 256 }, {
+      const toml = await ctx.store.flush();
+      job = await ctx.jobs.start('chat', { messages: [{ role: 'user', content: text }], toml, compare: true, max_tokens: 256 }, {
         onProgress: (s) => {
           const p = s.progress || {};
           if (p.original != null) orig.textContent = p.original;

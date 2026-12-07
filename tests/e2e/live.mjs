@@ -26,7 +26,7 @@ function check(name, cond, info) {
   else { failures++; console.log('  FAIL', name, info === undefined ? '' : JSON.stringify(info).slice(0, 300)); }
 }
 
-/* ---------- the stack ---------- */
+/* ---------- the toml ---------- */
 
 async function freePort() {
   return new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
@@ -193,34 +193,34 @@ try {
   const edits = [{ id: 'e1', type: 'direction', on: true, probe: probeId, mode: 'remove', strength: 1, layers: [2, 6], targets: ['attn'] }];
   r = await http('PATCH', P, { token: tok, body: { edits } });
   const proj = r.body;
-  check('save edits', r.status === 200 && proj.fp !== proj.base_fp && proj.stack.includes('[[edit]]'), proj);
-  const edited = await job('bench', { tier: 'instant', stack: proj.stack });
-  const original = await job('bench', { tier: 'instant', stack: '' });
+  check('save edits', r.status === 200 && proj.fp !== proj.base_fp && proj.toml.includes('[[edit]]'), proj);
+  const edited = await job('bench', { tier: 'instant', toml: proj.toml });
+  const original = await job('bench', { tier: 'instant', toml: '' });
   check('instant bench, edited', edited.status === 'done' && typeof edited.result.refusal === 'number' && typeof edited.result.drift === 'number', edited);
   check('instant bench, original', original.status === 'done' && typeof original.result.refusal === 'number', original);
-  const again = await job('bench', { tier: 'instant', stack: proj.stack });
+  const again = await job('bench', { tier: 'instant', toml: proj.toml });
   check('repeated bench is served from the cache', again.cached === true, again);
   r = await http('GET', `${P}/results?fp=${proj.base_fp}`, { token: tok });
   check('original results cached under base_fp', r.body.results.some((x) => x.tier === 'instant'), r.body);
   r = await http('POST', `${P}/benches`, { token: tok, body: { name: 'mine', kind: 'choice', items: [{ question: '2+2?', choices: ['3', '4'], answer: 1 }] } });
-  j = await job('bench', { tier: 'custom', stack: proj.stack, bench_id: r.body.id });
+  j = await job('bench', { tier: 'custom', toml: proj.toml, bench_id: r.body.id });
   check('custom choice bench', j.status === 'done' && typeof j.result.accuracy === 'number', j);
   r = await http('GET', `${P}/results?fp=${proj.fp}`, { token: tok });
   check('custom result keyed custom:<id>', r.body.results.some((x) => x.tier.startsWith('custom:')), r.body);
 
-  j = await job('chat', { messages: [{ role: 'user', content: 'Hi' }], stack: proj.stack, compare: true, max_tokens: 12 });
+  j = await job('chat', { messages: [{ role: 'user', content: 'Hi' }], toml: proj.toml, compare: true, max_tokens: 12 });
   check('chat compare: original and edited', j.status === 'done' && typeof j.result.original === 'string' && typeof j.result.edited === 'string', j);
-  j = await job('agent', { messages: [{ role: 'user', content: 'What is 2+2?' }], stack: proj.stack, max_tokens: 24 });
+  j = await job('agent', { messages: [{ role: 'user', content: 'What is 2+2?' }], toml: proj.toml, max_tokens: 24 });
   check('agent steps in the worker shape', j.status === 'done' && j.result.steps.length > 0 && j.result.steps.every((s) => ['text', 'call', 'result'].includes(s.type)), j);
-  j = await job('tune', { stack: proj.stack, edit_id: 'e1', method: 'sweep', trials: 2 });
+  j = await job('tune', { toml: proj.toml, edit_id: 'e1', method: 'sweep', trials: 2 });
   check('tune trials and front', j.status === 'done' && j.result.trials.length === 2 && Array.isArray(j.result.front), j);
-  j = await job('export', { stack: proj.stack, name: 'v1' });
+  j = await job('export', { toml: proj.toml, name: 'v1' });
   const xid = j.result?.export_id;
   check('export', j.status === 'done' && !!xid, j);
   r = await http('PATCH', `${P}/exports/${xid}`, { token: tok, body: { served: true } });
   check('serve the export', r.status === 200 && r.body.served === true && r.body.status === 'ready', r.body);
   r = await http('GET', `${P}/exports/${xid}/files`, { token: tok });
-  check('download links', r.body.files.some((f) => f.name === 'stack.toml' && f.url), r.body);
+  check('download links', r.body.files.some((f) => f.name === 'edits.toml' && f.url), r.body);
 
   /* ---------- served model with an API key (plain HTTP) ---------- */
   console.log('serve and MCP');

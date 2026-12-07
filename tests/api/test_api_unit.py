@@ -13,7 +13,7 @@ import pytest
 from omp_api import db, handler, jobs, leases, mcp, ops, schema, stripe
 from omp_api.util import ApiError
 
-STACK = """version = 1
+TOML = """version = 1
 model = "inkling-2-mini"
 
 [[edit]]
@@ -84,19 +84,19 @@ def test_probe_and_job_limits():
     for bad in [ok | {"positive": ["a"] * 513}, ok | {"negative": ["x" * 2001]}, ok | {"name": ""}]:
         with pytest.raises(ApiError):
             schema.check(ops.PROBE, bad)
-    chat = {"messages": [{"role": "user", "content": "hi"}], "stack": ""}
+    chat = {"messages": [{"role": "user", "content": "hi"}], "toml": ""}
     project = {"model": "inkling-2-mini"}
-    assert jobs.check_input("p_x", project, "chat", chat)["stack"] == ""
+    assert jobs.check_input("p_x", project, "chat", chat)["toml"] == ""
     bad_inputs = [
         ("chat", chat | {"max_tokens": 1025}),
         ("chat", chat | {"messages": [{"role": "user", "content": "x" * 20_000}] * 2}),
         ("chat", chat | {"messages": [{"role": "robot", "content": "x"}]}),
-        ("chat", chat | {"stack": "not toml ["}),
-        ("chat", chat | {"stack": STACK.replace("inkling", "caveling")}),
-        ("tune", {"stack": STACK, "edit_id": "e1", "method": "tpe", "trials": 257}),
-        ("tune", {"stack": "", "edit_id": "e1", "method": "tpe", "trials": 4}),
-        ("bench", {"tier": "huge", "stack": ""}),
-        ("export", {"stack": "", "name": "x"}),
+        ("chat", chat | {"toml": "not toml ["}),
+        ("chat", chat | {"toml": TOML.replace("inkling", "caveling")}),
+        ("tune", {"toml": TOML, "edit_id": "e1", "method": "tpe", "trials": 257}),
+        ("tune", {"toml": "", "edit_id": "e1", "method": "tpe", "trials": 4}),
+        ("bench", {"tier": "huge", "toml": ""}),
+        ("export", {"toml": "", "name": "x"}),
         ("nope", {}),
     ]
     for kind, data in bad_inputs:
@@ -107,12 +107,12 @@ def test_probe_and_job_limits():
 
 def test_bench_input_gets_fingerprint_and_cache_key():
     project = {"model": "inkling-2-mini"}
-    a = jobs.check_input("p_x", project, "bench", {"tier": "instant", "stack": STACK})
+    a = jobs.check_input("p_x", project, "bench", {"tier": "instant", "toml": TOML})
     b = jobs.check_input(
-        "p_x", project, "bench", {"tier": "instant", "stack": STACK.replace('"e1"', '"zz"')}
+        "p_x", project, "bench", {"tier": "instant", "toml": TOML.replace('"e1"', '"zz"')}
     )
     assert a["fp"] == b["fp"] and a["result_key"] == f"RESULT#{a['fp']}#instant"
-    empty = jobs.check_input("p_x", project, "bench", {"tier": "quick", "stack": ""})
+    empty = jobs.check_input("p_x", project, "bench", {"tier": "quick", "toml": ""})
     assert empty["fp"] != a["fp"]
 
 

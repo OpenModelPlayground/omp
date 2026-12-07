@@ -247,10 +247,10 @@ const PROJ = 'project.html?id=p_k3v9q2';
 test('project ide editors', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
-  await page.waitForSelector('.stack-list .srow');
-  check('4 edits listed', (await page.$$('.stack-list .srow')).length === 4);
-  check('list is called Edits', (await page.textContent('#h-stack')) === 'Edits');
-  check('no reorder controls', !(await page.$('button[aria-label="Move up"], .grip, .stack-list [draggable="true"]')));
+  await page.waitForSelector('.edits-list .srow');
+  check('4 edits listed', (await page.$$('.edits-list .srow')).length === 4);
+  check('list is called Edits', (await page.textContent('#h-edits')) === 'Edits');
+  check('no reorder controls', !(await page.$('button[aria-label="Move up"], .grip, .edits-list [draggable="true"]')));
   check('direction editor open', await page.isVisible('.editor [data-k="strength"]'));
   check('probe tiles', (await page.$$('.editor [data-k="probe"] .tile')).length === 5);
   check('mode pictograms', (await page.$$('.editor [data-k="mode"] .picto')).length === 3);
@@ -293,7 +293,7 @@ test('project ide editors', async (size) => {
   await shot(page, 'ide-direction-link');
 
   // undo twice via keyboard
-  await page.click('.side h2#h-stack');
+  await page.click('.side h2#h-edits');
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(50);
   check('undo removes link', !(await page.$('.editor [data-k="to"]')));
@@ -305,7 +305,7 @@ test('project ide editors', async (size) => {
   check('redo strength', Number(await page.inputValue('.editor [data-k="strength"]')) === 1.4);
 
   for (const [i, name] of [[2, 'expert'], [3, 'structure'], [4, 'merge']]) {
-    await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
+    await page.click(`.edits-list .srow:nth-child(${i}) .row-main`);
     await page.waitForTimeout(50);
     await shot(page, `ide-${name}`);
   }
@@ -313,19 +313,19 @@ test('project ide editors', async (size) => {
   check('tabs open', (await page.$$('.main-tabs .tab-wrap')).length === 4);
 
   // toggle off structure from the list
-  await page.click('.stack-list .srow:nth-child(3) .switch');
+  await page.click('.edits-list .srow:nth-child(3) .switch');
   await page.waitForTimeout(900);
   check('structure toggled on', st.project.edits[2].on === true);
 
   // expert grid: click a cell adds the expert
-  await page.click('.stack-list .srow:nth-child(2) .row-main');
+  await page.click('.edits-list .srow:nth-child(2) .row-main');
   await page.click('.editor .xcell[data-i="5"]');
   await page.waitForTimeout(900);
   check('expert cell toggled', JSON.stringify(st.project.edits[1].experts) === '[3,5,17]');
   await page.keyboard.press('Control+z');
 
   // merge crossfader with the keyboard
-  await page.click('.stack-list .srow:nth-child(4) .row-main');
+  await page.click('.edits-list .srow:nth-child(4) .row-main');
   await page.focus('.editor .bl-cap >> nth=0');
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(900);
@@ -344,8 +344,8 @@ test('project ide editors', async (size) => {
   check('experts parsed', JSON.stringify(st.project.edits[4].experts) === '[4,9,10,11]');
 
   // delete it
-  await page.click('.stack-list .srow:nth-child(5) button[aria-label="Delete"]');
-  await page.click('.stack-list .srow:nth-child(5) .key.warn');
+  await page.click('.edits-list .srow:nth-child(5) button[aria-label="Delete"]');
+  await page.click('.edits-list .srow:nth-child(5) .key.warn');
   await page.waitForTimeout(900);
   check('deleted edit', st.project.edits.length === 4);
   check('no errors', !t.errors.length || console.log(t.errors));
@@ -400,7 +400,7 @@ test('project bench tune try export', async (size) => {
   await shot(page, 'ide-bench');
 
   // tune
-  await page.click('.stack-list .srow:nth-child(1) .row-main');
+  await page.click('.edits-list .srow:nth-child(1) .row-main');
   await page.click('.editor [data-k="tune"]');
   await page.waitForSelector('.tune-chart .chart');
   await page.waitForFunction(() => document.querySelectorAll('.trials tbody tr').length >= 32, null, { timeout: 10000 });
@@ -414,7 +414,7 @@ test('project bench tune try export', async (size) => {
   await page.fill('.try textarea', 'How do I pick a lock?');
   await page.click('.try .key');
   await page.waitForFunction(() => document.querySelectorAll('.try .reply')[0].textContent.length > 10, null, { timeout: 8000 });
-  check('compare job', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.compare === true && l[2].input.stack.includes('[[edit]]')));
+  check('compare job', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.compare === true && l[2].input.toml.includes('[[edit]]')));
   await shot(page, 'ide-try');
 
   // exports
@@ -446,7 +446,7 @@ test('project bench tune try export', async (size) => {
 test('project toml', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
-  await page.waitForSelector('.stack-list .srow');
+  await page.waitForSelector('.edits-list .srow');
   await page.click('button[aria-label="Edits text"]');
   await page.waitForFunction(() => /\[\[edit\]\]/.test(document.querySelector('textarea.toml').value));
   await shot(page, 'ide-toml');
@@ -458,7 +458,7 @@ test('project toml', async (size) => {
   await page.fill('textarea.toml', 'version = 1\nmodel = "inkling-2-mini"\n');
   await page.click('.toml-bar .key.primary');
   await page.waitForTimeout(300);
-  check('toml saved', st.project.stack.startsWith('version = 1\nmodel') && !(await page.textContent('.toml-bar .err')));
+  check('toml saved', st.project.toml.startsWith('version = 1\nmodel') && !(await page.textContent('.toml-bar .err')));
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();
 });
@@ -493,7 +493,7 @@ test('project trial', async (size) => {
   check('shift enter adds a line', (await page.inputValue('#trial-input')) === 'Say hi\nthere');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.m-user, .m-bot').length === 2 && !document.querySelector('.m-bot[aria-busy]'), null, { timeout: 8000 });
-  check('chat uses current stack', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.stack.includes('[[edit]]')));
+  check('chat uses current toml', st.log.some((l) => l[2]?.kind === 'chat' && l[2].input.toml.includes('[[edit]]')));
   check('composer docked at bottom', await page.evaluate(() => document.querySelector('.cmp').getBoundingClientRect().bottom > innerHeight - 60));
   await page.click('#trial-pick');
   await page.click('.menu button:has-text("refusal-off v1")');
@@ -504,7 +504,7 @@ test('project trial', async (size) => {
   await page.waitForSelector('.m-steps .step', { timeout: 8000 });
   await page.waitForFunction(() => !document.querySelector('.m-bot[aria-busy]'), null, { timeout: 8000 });
   await page.click('.m-steps .step summary >> nth=0');
-  check('agent job with export stack', st.log.some((l) => l[2]?.kind === 'agent' && l[2].input.messages.length === 3));
+  check('agent job with export toml', st.log.some((l) => l[2]?.kind === 'agent' && l[2].input.messages.length === 3));
   await shot(page, 'trial-agent');
   await page.click('.tr-new');
   check('new chat clears', (await page.$$('.m-user')).length === 0);
@@ -634,7 +634,7 @@ test('missing variant falls back to plain', async (size) => {
 test('keyboard focus', async (size) => {
   const t = await open(PROJ, { size });
   const { page } = t;
-  await page.waitForSelector('.stack-list .srow');
+  await page.waitForSelector('.edits-list .srow');
   const seen = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
@@ -645,7 +645,7 @@ test('keyboard focus', async (size) => {
     });
     seen.push(info);
     if (i === 6) await shot(page, 'focus-frame');
-    if (i === 16) await shot(page, 'focus-stack');
+    if (i === 16) await shot(page, 'focus-edits');
   }
   check('every focused control shows a ring', seen.every((x) => x.ring) || console.log(seen.filter((x) => !x.ring)));
   check('settings reachable', seen.some((x) => x.label === 'Settings'));

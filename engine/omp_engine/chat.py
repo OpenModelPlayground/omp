@@ -89,23 +89,23 @@ def _logprobs(m, prompt: list[int], reply: list[int]) -> torch.Tensor:
 
 
 def compare(
-    m, messages: list[dict], stack: dict, directions, max_tokens: int = 256, should_stop=None
+    m, messages: list[dict], doc: dict, directions, max_tokens: int = 256, should_stop=None
 ) -> dict:
     """Replies from the base and the edited model; for each edited token, how much more likely
-    the edit made it (log p_edited - log p_base). Leaves the stack applied."""
+    the edit made it (log p_edited - log p_base). Leaves the edits applied."""
     text = m.format(messages)
     prompt = _ids(m, text)[0].tolist()
 
     def stop(new):
         return bool(should_stop and should_stop())
 
-    m.apply(stack, directions)
+    m.apply(doc, directions)
     edited = tokens(m, text, max_tokens, stop)
     lp_edited = _logprobs(m, prompt, edited) if edited else torch.zeros(0)
     m.reset()
     original = tokens(m, text, max_tokens, stop)
     lp_base = _logprobs(m, prompt, edited) if edited else torch.zeros(0)
-    m.apply(stack, directions)
+    m.apply(doc, directions)
     shift = (lp_edited - lp_base).tolist()
     return {
         "original": _text(m, original),

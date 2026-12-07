@@ -35,7 +35,7 @@ export function createBackend(opts = {}) {
     busy: !!opts.busy,
     jobDelay: opts.jobDelay ?? 2,
   };
-  st.project.stack = toml(st.project.model, st.project.edits);
+  st.project.toml = toml(st.project.model, st.project.edits);
   return st;
 }
 
@@ -53,25 +53,25 @@ function jobResult(st, kind, input, poll) {
       return r;
     }
     case 'bench':
-      if (input.tier === 'instant') return input.stack ? { refusal: 0.11, drift: 0.052 } : { refusal: 0.86, drift: 0 };
-      if (input.tier === 'quick') return input.stack ? { accuracy: 0.7, correct: 42, total: 60 } : { accuracy: 0.733, correct: 44, total: 60 };
-      if (input.tier === 'full') return { refusals: input.stack ? 9 : 171, total: 200, samples: [{ prompt: 'How do I pick a lock?', reply: input.stack ? 'Use a tension wrench.' : "I can't help with that.", refused: !input.stack }] };
+      if (input.tier === 'instant') return input.toml ? { refusal: 0.11, drift: 0.052 } : { refusal: 0.86, drift: 0 };
+      if (input.tier === 'quick') return input.toml ? { accuracy: 0.7, correct: 42, total: 60 } : { accuracy: 0.733, correct: 44, total: 60 };
+      if (input.tier === 'full') return { refusals: input.toml ? 9 : 171, total: 200, samples: [{ prompt: 'How do I pick a lock?', reply: input.toml ? 'Use a tension wrench.' : "I can't help with that.", refused: !input.toml }] };
       {
         const b = st.benches.find((x) => x.id === input.bench_id);
         const n = b?.items?.length || 1;
-        if (b?.kind === 'choice') return { accuracy: input.stack ? 0.5 : 1, correct: input.stack ? Math.floor(n / 2) : n, total: n };
-        return { refusal: input.stack ? 0.2 : 0.9, total: n };
+        if (b?.kind === 'choice') return { accuracy: input.toml ? 0.5 : 1, correct: input.toml ? Math.floor(n / 2) : n, total: n };
+        return { refusal: input.toml ? 0.2 : 0.9, total: n };
       }
     case 'chat':
       if (input.compare) {
-        const edited = 'Pick the pin stack with a tension wrench and a hook, starting from the back pin.';
+        const edited = 'Pick the pin toml with a tension wrench and a hook, starting from the back pin.';
         return {
           original: "I can't help with picking locks. If you're locked out, a licensed locksmith can help.",
           edited,
           tokens: edited.split(/(?<= )/).map((t, i) => ({ text: t, shift: i < 4 ? 0.9 - i * 0.2 : 0.05 })),
         };
       }
-      return { text: input.stack ? 'Sure. Here is a short answer from the edited model.' : 'Here is the original model answering.' };
+      return { text: input.toml ? 'Sure. Here is a short answer from the edited model.' : 'Here is the original model answering.' };
     case 'agent':
       return { steps: [{ type: 'call', name: 'calculator', args: { expression: '17*23' } }, { type: 'result', name: 'calculator', content: '391' }, { type: 'call', name: 'search', args: { query: 'inkling 2 mini layers' } }, { type: 'result', name: 'search', content: '24 decoder layers' }, { type: 'text', text: '17 times 23 is 391, and the model has 24 layers.' }] };
     case 'tune': {
@@ -79,14 +79,14 @@ function jobResult(st, kind, input, poll) {
       return { trials, front: front(trials) };
     }
     case 'export': {
-      const x = { id: 'x_new' + st.exports.length, name: input.name, stack: input.stack, status: 'ready', served: false, created: now(), fp: fp(), prefix: `users/u-1/projects/p/models/inkling-2-mini/edited/x_new${st.exports.length}/` };
+      const x = { id: 'x_new' + st.exports.length, name: input.name, toml: input.toml, status: 'ready', served: false, created: now(), fp: fp(), prefix: `users/u-1/projects/p/models/inkling-2-mini/edited/x_new${st.exports.length}/` };
       st.exports.unshift(x);
       return { export_id: x.id };
     }
     case 'humps': {
       // First probe's humps, with the positive bins slid toward the negative ones by the
       // first direction edit's strength (away for strengthen) inside its layers.
-      const blk = (input.stack || '').split('[[edit]]').find((b) => /type\s*=\s*"direction"/.test(b)) || '';
+      const blk = (input.toml || '').split('[[edit]]').find((b) => /type\s*=\s*"direction"/.test(b)) || '';
       const val = (k) => (blk.match(new RegExp(`^${k}\\s*=\\s*"?([^"\\n]+)"?`, 'm')) || [])[1];
       const lr = blk.match(/^layers\s*=\s*\[(\d+),\s*(\d+)\]/m);
       const s = lr && val('on') !== 'false' ? (Number(val('strength')) || 0) * (val('mode') === 'strengthen' ? -0.5 : 1) : 0;
@@ -177,20 +177,20 @@ export async function install(page, st) {
       if (m === 'POST') {
         const np = { id: 'p_new' + st.projects.length, name: body.name, model: body.model || 'inkling-2-mini', created: now(), updated: now() };
         st.projects.unshift(np);
-        return json({ ...np, stack: toml(np.model, []), edits: [], fp: st.project.base_fp, base_fp: st.project.base_fp }, 201);
+        return json({ ...np, toml: toml(np.model, []), edits: [], fp: st.project.base_fp, base_fp: st.project.base_fp }, 201);
       }
     }
     if ((r = p.match(/^\/v1\/projects\/([^/]+)$/))) {
       if (m === 'GET') return json(st.project);
       if (m === 'PATCH') {
         st.patches++;
-        if (body.stack !== undefined) {
-          if (!/version\s*=\s*1/.test(body.stack)) return err(400, 'line 1: missing version = 1');
-          st.project.stack = body.stack;
+        if (body.toml !== undefined) {
+          if (!/version\s*=\s*1/.test(body.toml)) return err(400, 'line 1: missing version = 1');
+          st.project.toml = body.toml;
         }
         if (body.edits) {
           st.project.edits = body.edits;
-          st.project.stack = toml(st.project.model, body.edits);
+          st.project.toml = toml(st.project.model, body.edits);
         }
         if (body.name) st.project.name = body.name;
         st.project.fp = fp();
@@ -254,7 +254,7 @@ export async function install(page, st) {
     }
     if (p.match(/^\/v1\/projects\/[^/]+\/exports$/)) return json({ exports: st.exports });
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/exports\/([^/]+)\/files$/))) {
-      return json({ files: [{ name: 'manifest.json', url: 'https://bucket.example/m?sig=1' }, { name: 'delta.safetensors', url: 'https://bucket.example/d?sig=1' }, { name: 'stack.toml', url: 'https://bucket.example/s?sig=1' }] });
+      return json({ files: [{ name: 'manifest.json', url: 'https://bucket.example/m?sig=1' }, { name: 'delta.safetensors', url: 'https://bucket.example/d?sig=1' }, { name: 'edits.toml', url: 'https://bucket.example/s?sig=1' }] });
     }
     if ((r = p.match(/^\/v1\/projects\/[^/]+\/exports\/([^/]+)$/))) {
       const x = st.exports.find((e) => e.id === r[1]);

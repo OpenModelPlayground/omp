@@ -121,8 +121,8 @@ const ctx = {
       store.set({ tune: { editId, method, total, trials: [], front: [], status: 'running', chosen: null } });
       bottom?.show('tune');
       try {
-        const stack = await store.flush();
-        const job = await jobs.start(pid, 'tune', { stack, edit_id: editId, method, trials: total }, {
+        const toml = await store.flush();
+        const job = await jobs.start(pid, 'tune', { toml, edit_id: editId, method, trials: total }, {
           onProgress: (s) => {
             const p = s.progress || {};
             const t = store.get().tune;

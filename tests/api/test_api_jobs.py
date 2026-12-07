@@ -5,14 +5,14 @@ import time
 import urllib.request
 
 import boto3
-import omp_stack
+import omp_edits
 from api_helpers import run_parallel, sign_up
 from omp_api import db, leases
 
-CHAT = {"messages": [{"role": "user", "content": "hello"}], "stack": ""}
+CHAT = {"messages": [{"role": "user", "content": "hello"}], "toml": ""}
 
 
-def stack_with(probe):
+def edits_with(probe):
     return f"""version = 1
 model = "inkling-2-mini"
 
@@ -60,15 +60,15 @@ def test_job_lifecycle(emu, user, project, workers):
     stored = api.get(f"/v1/projects/{pid}/probes")["probes"][0]
     assert stored["status"] == "ready" and stored["separation"] == job["result"]["separation"]
 
-    stack = stack_with(probe["id"])
+    toml = edits_with(probe["id"])
     results = {}
     for kind, data in [
-        ("humps", {"probe_id": probe["id"], "stack": stack}),
-        ("chat", CHAT | {"stack": stack, "max_tokens": 16}),
+        ("humps", {"probe_id": probe["id"], "toml": toml}),
+        ("chat", CHAT | {"toml": toml, "max_tokens": 16}),
         ("chat", CHAT | {"compare": True}),
         ("agent", CHAT),
-        ("tune", {"stack": stack, "edit_id": "e1", "method": "sweep", "trials": 8}),
-        ("export", {"stack": stack, "name": "my export"}),
+        ("tune", {"toml": toml, "edit_id": "e1", "method": "sweep", "trials": 8}),
+        ("export", {"toml": toml, "name": "my export"}),
     ]:
         r = start(api, pid, kind, data)
         assert r.status == 201, (kind, r)
@@ -80,20 +80,20 @@ def test_job_lifecycle(emu, user, project, workers):
     assert results["tune"]["result"]["front"]
     assert "hist" in results["humps"]["result"]
 
-    # Bench: first run computes, the same stack later comes from the cache without a job.
-    r = start(api, pid, "bench", {"tier": "instant", "stack": stack})
+    # Bench: first run computes, the same edits later come from the cache without a job.
+    r = start(api, pid, "bench", {"tier": "instant", "toml": toml})
     assert r.status == 201
     bench = wait_job(api, r["job_id"])
     fp = api.get(f"/v1/projects/{pid}")["fp"]
-    api.patch(f"/v1/projects/{pid}", {"stack": stack})
+    api.patch(f"/v1/projects/{pid}", {"toml": toml})
     assert api.get(f"/v1/projects/{pid}")["fp"] != fp
     fp = api.get(f"/v1/projects/{pid}")["fp"]
     jobs_before = len(worker.done_jobs)
-    renamed = stack.replace('id = "e1"', 'id = "renamed"')
-    r = start(api, pid, "bench", {"tier": "instant", "stack": renamed})
+    renamed = toml.replace('id = "e1"', 'id = "renamed"')
+    r = start(api, pid, "bench", {"tier": "instant", "toml": renamed})
     assert r.status == 200 and r.body == {"cached": True, "result": bench["result"]}
     assert len(worker.done_jobs) == jobs_before
-    assert start(api, pid, "bench", {"tier": "quick", "stack": stack}).status == 201
+    assert start(api, pid, "bench", {"tier": "quick", "toml": toml}).status == 201
     res = api.get(f"/v1/projects/{pid}/results?fp={fp}")
     assert res["results"][0]["tier"] == "instant"
     assert res["results"][0]["result"] == bench["result"]
@@ -106,12 +106,12 @@ def test_job_lifecycle(emu, user, project, workers):
     assert api.patch(f"/v1/projects/{pid}/exports/{xid}", {"served": True})["served"] is True
     files = api.get(f"/v1/projects/{pid}/exports/{xid}/files")
     assert files["expires_in"] == 900
-    assert sorted(f["name"] for f in files["files"]) == ["manifest.json", "stack.toml"]
+    assert sorted(f["name"] for f in files["files"]) == ["edits.toml", "manifest.json"]
     ctx = ssl.create_default_context(cafile=emu["ca_bundle"])
-    url = next(f["url"] for f in files["files"] if f["name"] == "stack.toml")
+    url = next(f["url"] for f in files["files"] if f["name"] == "edits.toml")
     assert "X-Amz-Expires=900" in url
     with urllib.request.urlopen(url, context=ctx) as body:
-        assert body.read().decode() == omp_stack.dump(omp_stack.parse(stack))
+        assert body.read().decode() == omp_edits.dump(omp_edits.parse(toml))
     prefix = exports[0]["prefix"]
     assert api.delete(f"/v1/projects/{pid}/exports/{xid}").status == 200
     assert api.get(f"/v1/projects/{pid}/exports")["exports"] == []
@@ -123,13 +123,13 @@ def test_bad_job_inputs(user, project):
     api, pid = user.api, project["id"]
     cases = [
         ("probe", {"probe_id": "pr_missing"}),
-        ("chat", {"messages": [], "stack": ""}),
+        ("chat", {"messages": [], "toml": ""}),
         ("chat", CHAT | {"max_tokens": 5000}),
         ("agent", CHAT | {"max_tokens": 5000}),
-        ("chat", CHAT | {"stack": stack_with("pr_missing")}),
-        ("bench", {"tier": "custom", "stack": ""}),
-        ("tune", {"stack": stack_with("gallery:refusal"), "edit_id": "e9", "method": "tpe"}),
-        ("tune", {"stack": stack_with("gallery:refusal"), "edit_id": "e1", "method": "tpe"}),
+        ("chat", CHAT | {"toml": edits_with("pr_missing")}),
+        ("bench", {"tier": "custom", "toml": ""}),
+        ("tune", {"toml": edits_with("gallery:refusal"), "edit_id": "e9", "method": "tpe"}),
+        ("tune", {"toml": edits_with("gallery:refusal"), "edit_id": "e1", "method": "tpe"}),
         ("teleport", {}),
     ]
     for kind, data in cases:
@@ -195,14 +195,14 @@ def test_worker_ends_lease_when_credits_run_out(user, project, workers):
 
 def test_no_credits_402_but_cache_still_served(user, project, workers):
     api, pid = user.api, project["id"]
-    stack = stack_with("gallery:refusal")
-    r = start(api, pid, "bench", {"tier": "quick", "stack": stack})
+    toml = edits_with("gallery:refusal")
+    r = start(api, pid, "bench", {"tier": "quick", "toml": toml})
     workers(user.uid)
     wait_job(api, r["job_id"])
     api.delete("/v1/lease")
     db.set_fields(f"USER#{user.uid}", "PROFILE", {"credits": 0})
     assert start(api, pid, "chat", CHAT).status == 402
-    assert start(api, pid, "bench", {"tier": "quick", "stack": stack})["cached"] is True
+    assert start(api, pid, "bench", {"tier": "quick", "toml": toml})["cached"] is True
 
 
 def test_start_lease_without_a_job(emu, user, workers):

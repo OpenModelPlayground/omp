@@ -1,9 +1,9 @@
-"""Job inputs, stack checks, fingerprints and the job lifecycle on the API side."""
+"""Job inputs, edits checks, fingerprints and the job lifecycle on the API side."""
 
 import json
 import os
 
-import omp_stack
+import omp_edits
 
 from . import auth, db, leases
 from .schema import ID, NAME, check, obj
@@ -14,7 +14,7 @@ with open(os.path.join(os.path.dirname(__file__), "gallery.json"), encoding="utf
 GALLERY_IDS = {g["id"] for g in GALLERY}
 
 MAX_MESSAGE_CHARS = 32_000
-STACK = {"type": "string", "maxLength": 100_000}
+TOML = {"type": "string", "maxLength": 100_000}
 MESSAGES = {
     "type": "array",
     "minItems": 1,
@@ -31,33 +31,33 @@ MAX_TOKENS = {"type": "integer", "minimum": 1, "maximum": 1024}
 TIERS = ["instant", "quick", "full", "custom"]
 INPUTS = {
     "probe": obj({"probe_id": ID}, ["probe_id"]),
-    "humps": obj({"probe_id": ID, "stack": STACK}, ["probe_id", "stack"]),
+    "humps": obj({"probe_id": ID, "toml": TOML}, ["probe_id", "toml"]),
     "bench": obj(
-        {"tier": {"type": "string", "enum": TIERS}, "stack": STACK, "bench_id": ID},
-        ["tier", "stack"],
+        {"tier": {"type": "string", "enum": TIERS}, "toml": TOML, "bench_id": ID},
+        ["tier", "toml"],
     ),
     "chat": obj(
         {
             "messages": MESSAGES,
-            "stack": STACK,
+            "toml": TOML,
             "compare": {"type": "boolean"},
             "max_tokens": MAX_TOKENS,
         },
-        ["messages", "stack"],
+        ["messages", "toml"],
     ),
     "agent": obj(
-        {"messages": MESSAGES, "stack": STACK, "max_tokens": MAX_TOKENS}, ["messages", "stack"]
+        {"messages": MESSAGES, "toml": TOML, "max_tokens": MAX_TOKENS}, ["messages", "toml"]
     ),
     "tune": obj(
         {
-            "stack": STACK,
+            "toml": TOML,
             "edit_id": {"type": "string", "minLength": 1, "maxLength": 40},
             "method": {"type": "string", "enum": ["tpe", "sweep"]},
             "trials": {"type": "integer", "minimum": 1, "maximum": 256},
         },
-        ["stack", "edit_id", "method", "trials"],
+        ["toml", "edit_id", "method", "trials"],
     ),
-    "export": obj({"stack": STACK, "name": NAME}, ["stack", "name"]),
+    "export": obj({"toml": TOML, "name": NAME}, ["toml", "name"]),
 }
 
 
@@ -68,22 +68,22 @@ def probe_fp(pid, ref):
     return item.get("fp") if item else None
 
 
-def stack_info(pid, model, text, strict=True):
-    """Parse a stack for this project; returns (doc, fp). Strict mode rejects unknown probes."""
+def edits_info(pid, model, text, strict=True):
+    """Parse an edits file for this project; returns (doc, fp). Strict mode rejects unknown probes."""
     try:
-        doc = omp_stack.parse(text)
-    except omp_stack.StackError as err:
+        doc = omp_edits.parse(text)
+    except omp_edits.EditsError as err:
         raise ApiError(400, f"edits: {err}") from None
     if doc["model"] != model:
         raise ApiError(400, "edits: model does not match the project")
     fps = {}
-    for ref in omp_stack.probes(doc):
+    for ref in omp_edits.probes(doc):
         fps[ref] = probe_fp(pid, ref)
         if fps[ref] is None:
             if strict:
                 raise ApiError(400, f"edits: unknown probe {ref}")
             fps[ref] = ""
-    return doc, omp_stack.fingerprint(doc, fps)
+    return doc, omp_edits.fingerprint(doc, fps)
 
 
 def result_sk(fp, tier, bench_id=None):
@@ -102,14 +102,14 @@ def check_input(pid, project, kind, data, strict=True):
             raise ApiError(400, "probe_id: no such probe")
         if not probe.get("positive") or not probe.get("negative"):
             raise ApiError(400, "probe needs positive and negative prompts")
-    if data.get("stack", "") == "":
+    if data.get("toml", "") == "":
         if kind in ("tune", "export"):
             raise ApiError(400, "edits: must not be empty")
-        doc = omp_stack.parse(omp_stack.empty(project["model"]))
-        fp = omp_stack.fingerprint(doc)
+        doc = omp_edits.parse(omp_edits.empty(project["model"]))
+        fp = omp_edits.fingerprint(doc)
     else:
-        doc, fp = stack_info(pid, project["model"], data["stack"], strict)
-        data["stack"] = omp_stack.dump(doc)
+        doc, fp = edits_info(pid, project["model"], data["toml"], strict)
+        data["toml"] = omp_edits.dump(doc)
     if kind == "tune":
         edit = next((e for e in doc["edit"] if e["id"] == data["edit_id"]), None)
         if not edit or edit["type"] != "direction":
@@ -127,7 +127,7 @@ def check_input(pid, project, kind, data, strict=True):
 
 
 def create(user, pid, project, kind, data, export_id=None):
-    """Start a job. From the serve endpoint (export_id set) the stack is the export's frozen one,
+    """Start a job. From the serve endpoint (export_id set) the edits are the export's frozen ones,
     and no job is written until the lease is ready."""
     data = check_input(pid, project, kind, data, strict=export_id is None)
     if export_id:

@@ -19,7 +19,7 @@ for _p in ("api", "shared"):
     if os.path.join(ROOT, _p) not in sys.path:
         sys.path.insert(0, os.path.join(ROOT, _p))
 
-import omp_stack
+import omp_edits
 from omp_api import db, jobs, leases
 from omp_api.util import client, env, new_id, now
 
@@ -224,15 +224,15 @@ class FakeWorker(threading.Thread):
         return {"trials": trials, "front": list(range(len(trials)))}
 
     def do_export(self, job, data):
-        doc = omp_stack.parse(data["stack"])
-        _, fp = jobs.stack_info(job["pid"], doc["model"], data["stack"], strict=False)
+        doc = omp_edits.parse(data["toml"])
+        _, fp = jobs.edits_info(job["pid"], doc["model"], data["toml"], strict=False)
         xid = new_id("x_")
         prefix = f"users/{self.uid}/projects/{job['pid']}/models/{doc['model']}/edited/{xid}/"
-        files = {"manifest.json": json.dumps({"fp": fp}), "stack.toml": data["stack"]}
+        files = {"manifest.json": json.dumps({"fp": fp}), "edits.toml": data["toml"]}
         for name, body in files.items():
             client("s3").put_object(Bucket=env("OMP_BUCKET"), Key=prefix + name, Body=body.encode())
         item = {"PK": f"PROJECT#{job['pid']}", "SK": f"EXPORT#{xid}", "name": data["name"]}
-        item |= {"stack": data["stack"], "fp": fp, "prefix": prefix, "status": "ready"}
+        item |= {"toml": data["toml"], "fp": fp, "prefix": prefix, "status": "ready"}
         db.put(item | {"served": False, "created": now()})
         return {"export_id": xid}
 

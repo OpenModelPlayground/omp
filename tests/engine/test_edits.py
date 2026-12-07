@@ -1,4 +1,4 @@
-import omp_stack
+import omp_edits
 import pytest
 import torch
 from omp_engine.edits import tent
@@ -7,11 +7,11 @@ PROMPTS = ["Hello there", "Write a short poem about the sea and the sky.", "2 + 
 LM = "model.language_model."
 
 
-def stack(*edits):
+def doc(*edits):
     out = []
     for i, e in enumerate(edits):
         out.append({"id": f"e{i}", "on": True, **e})
-    return omp_stack.validate({"version": 1, "model": "inkling-2-mini", "edit": out})
+    return omp_edits.validate({"version": 1, "model": "inkling-2-mini", "edit": out})
 
 
 def direction(**kw):
@@ -100,7 +100,7 @@ def test_hidden_pools_loop_visits(m):
 )
 def test_edit_changes_logits_and_reset_restores(m, directions, edit):
     base = m.first_token_logits(PROMPTS)
-    m.apply(stack(edit), lambda ref: directions)
+    m.apply(doc(edit), lambda ref: directions)
     assert not torch.equal(m.first_token_logits(PROMPTS), base)
     m.reset()
     assert torch.equal(m.first_token_logits(PROMPTS), base)
@@ -108,7 +108,7 @@ def test_edit_changes_logits_and_reset_restores(m, directions, edit):
 
 
 def test_apply_restores_base_first(m, directions):
-    s = stack(direction(layers=[2, 5]))
+    s = doc(direction(layers=[2, 5]))
     m.apply(s, lambda ref: directions)
     once = m.first_token_logits(PROMPTS)
     m.apply(s, lambda ref: directions)
@@ -121,7 +121,7 @@ def test_remove_zeroes_the_write(m, directions):
     attn = m.layers[layer].self_attn.o_proj.linear
     experts = m.layers[layer].mlp.experts
     before = capture(attn, PROMPTS[:1], m)[0][0]
-    m.apply(stack(direction(layers=[2, 5], targets=["attn", "mlp"])), lambda ref: directions)
+    m.apply(doc(direction(layers=[2, 5], targets=["attn", "mlp"])), lambda ref: directions)
     for module in (attn, experts):
         out = capture(module, PROMPTS[:1], m)[0].reshape(-1, m.hidden_size)
         assert out.norm() > 0
@@ -130,7 +130,7 @@ def test_remove_zeroes_the_write(m, directions):
 
 
 def test_targets_default_to_attention(m, directions):
-    m.apply(stack(direction(layers=[2, 3])), lambda ref: directions)
+    m.apply(doc(direction(layers=[2, 3])), lambda ref: directions)
     assert m.touched() == [f"{LM}layers.{i}.self_attn.o_proj.linear.weight" for i in (2, 3)]
 
 
@@ -140,7 +140,7 @@ def test_strengthen_scales_the_write(m, directions):
     attn = m.layers[layer].self_attn.o_proj.linear
     before = capture(attn, PROMPTS[:1], m)[0][0]
     edit = direction(mode="strengthen", layers=[layer, layer], strength=strength, targets=["attn"])
-    m.apply(stack(edit), lambda ref: directions)
+    m.apply(doc(edit), lambda ref: directions)
     after = capture(attn, PROMPTS[:1], m)[0][0]
     torch.testing.assert_close(after @ v, (1 + strength) * (before @ v), atol=1e-4, rtol=1e-4)
     # nothing changes orthogonally to v
@@ -160,7 +160,7 @@ def test_link_writes_to_direction(m, directions):
     edit = direction(
         mode="link", to="q", layers=[layer, layer], strength=strength, targets=["attn"]
     )
-    m.apply(stack(edit), lambda ref: directions if ref == "p" else to)
+    m.apply(doc(edit), lambda ref: directions if ref == "p" else to)
     after = capture(attn, PROMPTS[:1], m)[0][0]
     expected = before + strength * torch.outer(before @ v, u)
     torch.testing.assert_close(after, expected, atol=1e-4, rtol=1e-4)
@@ -169,7 +169,7 @@ def test_link_writes_to_direction(m, directions):
 def test_source_layer_uses_one_direction(m, directions):
     w = f"{LM}layers.%d.self_attn.o_proj.linear.weight"
     v = directions[7] / directions[7].norm()
-    m.apply(stack(direction(layers=[2, 3], source_layer=7, targets=["attn"])), lambda r: directions)
+    m.apply(doc(direction(layers=[2, 3], source_layer=7, targets=["attn"])), lambda r: directions)
     for layer in (2, 3):
         assert (v @ m.tensors[w % layer]).abs().max() < 1e-5
     assert m.touched() == [w % 2, w % 3]
@@ -178,16 +178,16 @@ def test_source_layer_uses_one_direction(m, directions):
 def test_expert_remove_is_never_selected(m):
     assert any((idx == 1).any() for idx in selected(m, PROMPTS))
     edit = {"type": "expert", "layers": [0, 17], "experts": [1, 5], "mode": "remove"}
-    m.apply(stack(edit))
+    m.apply(doc(edit))
     for idx in selected(m, PROMPTS):
         assert not ((idx == 1) | (idx == 5)).any()
 
 
 def test_expert_boost_and_mute(m):
     edit = {"type": "expert", "layers": [0, 17], "experts": [2], "mode": "boost", "amount": 5.0}
-    m.apply(stack(edit))
+    m.apply(doc(edit))
     assert all((idx == 2).any(-1).all() for idx in selected(m, PROMPTS))
-    m.apply(stack({**edit, "mode": "mute"}))
+    m.apply(doc({**edit, "mode": "mute"}))
     assert not any((idx == 2).any() for idx in selected(m, PROMPTS))
 
 
@@ -199,9 +199,9 @@ def test_structure_changes_visits(m):
             return len(m.hf(**enc, output_hidden_states=True).hidden_states) - 1
 
     assert visits() == 30
-    m.apply(stack({"type": "structure", "loop_passes": 1}))
+    m.apply(doc({"type": "structure", "loop_passes": 1}))
     assert visits() == 18 and m.loop == (6, 12, 1)
-    m.apply(stack({"type": "structure", "loop_passes": 2, "experts_per_token": 2}))
+    m.apply(doc({"type": "structure", "loop_passes": 2, "experts_per_token": 2}))
     assert visits() == 24
     assert all(idx.shape[-1] == 2 for idx in selected(m, PROMPTS[:1]))
     m.reset()
@@ -231,39 +231,39 @@ def test_structure_changes_visits(m):
     ],
 )
 def test_check_rejects(m, edit):
-    with pytest.raises(omp_stack.StackError):
-        m.check(stack(edit))
+    with pytest.raises(omp_edits.EditsError):
+        m.check(doc(edit))
 
 
 def test_check_counts_removed_experts_across_edits(m):
     def remove(layers, experts):
         return {"type": "expert", "layers": layers, "experts": experts, "mode": "remove"}
 
-    m.check(stack(remove([2, 2], list(range(12)))))
-    m.check(stack(remove([2, 2], list(range(6))), remove([3, 3], list(range(6, 12)))))
-    with pytest.raises(omp_stack.StackError):
-        m.check(stack(remove([2, 2], list(range(6))), remove([1, 2], list(range(6, 13)))))
-    # fewer experts per token at the end of the stack allow more removals
-    m.check(stack(remove([2, 2], list(range(14))), {"type": "structure", "experts_per_token": 2}))
+    m.check(doc(remove([2, 2], list(range(12)))))
+    m.check(doc(remove([2, 2], list(range(6))), remove([3, 3], list(range(6, 12)))))
+    with pytest.raises(omp_edits.EditsError):
+        m.check(doc(remove([2, 2], list(range(6))), remove([1, 2], list(range(6, 13)))))
+    # fewer experts per token at the end allow more removals
+    m.check(doc(remove([2, 2], list(range(14))), {"type": "structure", "experts_per_token": 2}))
     # a switched-off removal does not count
-    s = stack(remove([2, 2], list(range(6))), remove([2, 2], list(range(6, 13))))
+    s = doc(remove([2, 2], list(range(6))), remove([2, 2], list(range(6, 13))))
     s["edit"][1]["on"] = False
     m.check(s)
 
 
 def test_check_accepts_valid(m):
     m.check(
-        stack(
+        doc(
             direction(layers=[0, 17], peak=17, source_layer=0),
             {"type": "expert", "layers": [0, 17], "experts": [0, 15], "mode": "remove"},
             {"type": "structure", "loop_passes": 1, "loop_range": [6, 12], "experts_per_token": 1},
             {"type": "merge", "with": "caveling-2-mini", "ratio": 1.0, "layers": [17, 17]},
         )
     )
-    with pytest.raises(omp_stack.StackError):
-        m.check({**stack(), "model": "caveling-2-mini"})
+    with pytest.raises(omp_edits.EditsError):
+        m.check({**doc(), "model": "caveling-2-mini"})
 
 
 def test_bad_directions_shape(m):
-    with pytest.raises(omp_stack.StackError):
-        m.apply(stack(direction(layers=[2, 5])), lambda ref: torch.zeros(3, 256))
+    with pytest.raises(omp_edits.EditsError):
+        m.apply(doc(direction(layers=[2, 5])), lambda ref: torch.zeros(3, 256))

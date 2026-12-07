@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import boto3
-import omp_stack
+import omp_edits
 
 from . import jobs
 from .store import Store, iso_ms, new_id
@@ -46,7 +46,7 @@ class Worker:
         self.gallery_file = os.environ.get("OMP_GALLERY_FILE") or str(GALLERY)
         self.loader = loader
         self.m = None
-        self.applied = None  # fingerprint of the stack applied to self.m
+        self.applied = None  # fingerprint of the toml applied to self.m
         self.baselines = {}  # model id -> bench.Baseline
         self.directions = {}  # (model, probe fp) -> Tensor
         self.lock = threading.Lock()
@@ -284,15 +284,15 @@ class Worker:
             if queued:
                 try:
                     return self.model_of(queued[0])
-                except (omp_stack.StackError, jobs.JobError, KeyError):
+                except (omp_edits.EditsError, jobs.JobError, KeyError):
                     break
             time.sleep(self.poll)
         return DEFAULT_MODEL
 
     def model_of(self, job: dict) -> str:
-        text = job.get("input", {}).get("stack") or ""
+        text = job.get("input", {}).get("toml") or ""
         if text:
-            return omp_stack.parse(text)["model"]
+            return omp_edits.parse(text)["model"]
         return self.project(job)["model"]
 
     def project(self, job: dict) -> dict:
@@ -372,7 +372,7 @@ class Worker:
                 fields = {"status": "error", "error": "result too large"}
         except Cancelled:
             fields = {"status": "error", "error": "cancelled"}
-        except (jobs.JobError, omp_stack.StackError) as err:
+        except (jobs.JobError, omp_edits.EditsError) as err:
             fields = {"status": "error", "error": str(err)[:300]}
         except Exception as err:
             log.exception("job %s failed", job["SK"])

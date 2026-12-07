@@ -5,7 +5,7 @@ import tempfile
 import time
 from pathlib import Path
 
-import omp_stack
+import omp_edits
 from safetensors.torch import load as st_load
 from safetensors.torch import save as st_save
 
@@ -60,12 +60,12 @@ class Context:
         if self.should_stop(fresh=True):
             raise Cancelled()
 
-    # Stacks and directions
+    # Edits and directions
 
     def doc(self, text: str) -> dict:
         if not text:
-            text = omp_stack.empty(self.w.project(self.job)["model"])
-        return omp_stack.parse(text)
+            text = omp_edits.empty(self.w.project(self.job)["model"])
+        return omp_edits.parse(text)
 
     def probe_item(self, probe_id: str) -> dict:
         item = self.store.get(f"PROJECT#{self.pid}", f"PROBE#{probe_id}")
@@ -112,20 +112,20 @@ class Context:
         return raw
 
     def prepare(self, text: str):
-        """Load the stack's model and every direction it needs, without applying it.
+        """Load the model and every direction it needs, without applying it.
         Returns (doc, directions callable, fingerprint, probe fps)."""
         doc = self.doc(text)
         self.w.load(doc["model"])
         table, fps = {}, {}
-        for ref in omp_stack.probes(doc):
+        for ref in omp_edits.probes(doc):
             table[ref], fps[ref] = self.directions(ref)
-        fp = omp_stack.fingerprint(doc, fps)
+        fp = omp_edits.fingerprint(doc, fps)
         if not any(e["on"] for e in doc["edit"]):
             fp = BASE
         return doc, table.__getitem__, fp, fps
 
     def use(self, text: str):
-        """Apply a stack unless it is the one applied already."""
+        """Apply edits unless they are the ones applied already."""
         doc, directions, fp, fps = self.prepare(text)
         if fp != self.w.applied:
             self.w.applied = None
@@ -172,9 +172,9 @@ def humps(ctx: Context, data: dict) -> dict:
     from omp_engine import probe as engine_probe
 
     item = ctx.probe_item(data["probe_id"])
-    ctx.w.load(ctx.doc(data.get("stack", ""))["model"])
+    ctx.w.load(ctx.doc(data.get("toml", ""))["model"])
     d, _ = ctx.directions(data["probe_id"])
-    ctx.use(data.get("stack", ""))
+    ctx.use(data.get("toml", ""))
     return {"hist": engine_probe.project(ctx.m, item["positive"], item["negative"], d)}
 
 
@@ -182,9 +182,9 @@ def bench(ctx: Context, data: dict) -> dict:
     from omp_engine import bench as engine_bench
 
     tier = data["tier"]
-    doc, _, _, fps = ctx.prepare(data.get("stack", ""))
+    doc, _, _, fps = ctx.prepare(data.get("toml", ""))
     base = ctx.baseline() if tier in ("instant", "custom") else None
-    ctx.use(data.get("stack", ""))
+    ctx.use(data.get("toml", ""))
     if tier == "instant":
         result = engine_bench.instant(ctx.m, base)
     elif tier == "quick":
@@ -205,7 +205,7 @@ def bench(ctx: Context, data: dict) -> dict:
     ctx.check()
     key = data.get("result_key")
     if not key:
-        full_fp = omp_stack.fingerprint(doc, fps)
+        full_fp = omp_edits.fingerprint(doc, fps)
         key = f"RESULT#{full_fp}#{tier}" + (f":{data['bench_id']}" if tier == "custom" else "")
     item = {"PK": f"PROJECT#{ctx.pid}", "SK": key, "result": result, "created": ctx.w.now()}
     ctx.store.put(item)
@@ -217,7 +217,7 @@ def chat(ctx: Context, data: dict) -> dict:
 
     max_tokens = min(int(data.get("max_tokens") or 256), 1024)
     if data.get("compare"):
-        doc, directions, fp, _ = ctx.prepare(data.get("stack", ""))
+        doc, directions, fp, _ = ctx.prepare(data.get("toml", ""))
         ctx.w.applied = None
         r = engine_chat.compare(
             ctx.m, data["messages"], doc, directions, max_tokens, should_stop=ctx.should_stop
@@ -225,7 +225,7 @@ def chat(ctx: Context, data: dict) -> dict:
         ctx.w.applied = fp
         r["original"], r["edited"] = r["original"][:MAX_TEXT], r["edited"][:MAX_TEXT]
         return r
-    ctx.use(data.get("stack", ""))
+    ctx.use(data.get("toml", ""))
     text = engine_chat.generate(
         ctx.m,
         data["messages"],
@@ -257,7 +257,7 @@ def _steps(steps: list[dict]) -> list[dict]:
 def agent(ctx: Context, data: dict) -> dict:
     from omp_engine import chat as engine_chat
 
-    ctx.use(data.get("stack", ""))
+    ctx.use(data.get("toml", ""))
     steps = engine_chat.agent(
         ctx.m,
         data["messages"],
@@ -271,11 +271,11 @@ def agent(ctx: Context, data: dict) -> dict:
 def tune(ctx: Context, data: dict) -> dict:
     from omp_engine import search
 
-    doc, directions, fp, _ = ctx.prepare(data["stack"])
+    doc, directions, fp, _ = ctx.prepare(data["toml"])
     base = ctx.baseline()
     edit = next((e for e in doc["edit"] if e["id"] == data["edit_id"]), None)
     if not edit or edit["type"] != "direction":
-        raise JobError("edit_id: not a direction edit in the stack")
+        raise JobError("edit_id: not a direction edit in the toml")
     ctx.w.applied = None
     r = search.tune(
         ctx.m,
@@ -295,7 +295,7 @@ def tune(ctx: Context, data: dict) -> dict:
 def export(ctx: Context, data: dict) -> dict:
     from omp_engine import export as engine_export
 
-    doc, directions, fp, fps = ctx.prepare(data["stack"])
+    doc, directions, fp, fps = ctx.prepare(data["toml"])
     xid = new_id("x_")
     prefix = f"users/{ctx.uid}/projects/{ctx.pid}/models/{doc['model']}/edited/{xid}/"
     with tempfile.TemporaryDirectory() as tmp:
@@ -306,7 +306,7 @@ def export(ctx: Context, data: dict) -> dict:
         for f in sorted(Path(tmp).iterdir()):
             ctx.store.upload(prefix + f.name, f)
     item = {"PK": f"PROJECT#{ctx.pid}", "SK": f"EXPORT#{xid}", "name": data["name"]}
-    item |= {"stack": data["stack"], "fp": omp_stack.fingerprint(doc, fps), "prefix": prefix}
+    item |= {"toml": data["toml"], "fp": omp_edits.fingerprint(doc, fps), "prefix": prefix}
     item |= {"status": "ready", "served": False, "created": ctx.w.now()}
     ctx.store.put(item)
     return {"export_id": xid}

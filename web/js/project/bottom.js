@@ -143,8 +143,8 @@ export function mountBottom(el, ctx) {
           err.textContent = '';
           await busy(go, async (prog) => {
             try {
-              const stack = await store.flush();
-              await ctx.jobs.run('export', { stack, name: name.value.trim() || 'export' }, { onProgress: (s) => { const f = ctx.jobs.fraction(s); if (f != null) prog(f); } });
+              const toml = await store.flush();
+              await ctx.jobs.run('export', { toml, name: name.value.trim() || 'export' }, { onProgress: (s) => { const f = ctx.jobs.fraction(s); if (f != null) prog(f); } });
               name.value = '';
               await load();
             } catch (e) { if (!e.cancelled) err.textContent = e.message; }

@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 from omp_api import db
 from test_api_jobs import CHAT, start, wait_job
 
-STACK = """version = 1
+TOML = """version = 1
 model = "inkling-2-mini"
 
 [[edit]]
@@ -21,7 +21,7 @@ layers = [1, 2]
 
 
 def make_export(api, pid):
-    r = start(api, pid, "export", {"stack": STACK, "name": "french"})
+    r = start(api, pid, "export", {"toml": TOML, "name": "french"})
     assert r.status == 201
     return wait_job(api, r["job_id"])["result"]["export_id"]
 

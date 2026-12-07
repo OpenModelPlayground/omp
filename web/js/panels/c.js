@@ -133,7 +133,7 @@ export function mount(el, ctx) {
   let job = null;
   let runId = 0;
   let running = null; // {fresh} while a job is out
-  let sig = null; // stack signature
+  let sig = null; // toml signature
   let folded = false;
   let samples = [[], []];
   let samplesSig = '';
@@ -213,10 +213,10 @@ export function mount(el, ctx) {
     if (fresh) { e.streamO = ''; e.streamE = ''; }
     render();
     try {
-      const stack = await ctx.store.flush();
+      const toml = await ctx.store.flush();
       if (my !== runId) return;
       const at = sig;
-      const j = await ctx.jobs.start('chat', { messages: [{ role: 'user', content: e.prompt }], stack, compare: true, max_tokens: 256 }, {
+      const j = await ctx.jobs.start('chat', { messages: [{ role: 'user', content: e.prompt }], toml, compare: true, max_tokens: 256 }, {
         onProgress: (s) => {
           if (my !== runId || !fresh) return;
           const p = s.progress || {};
@@ -408,7 +408,7 @@ export function mount(el, ctx) {
     else if (s !== sig) {
       sig = s;
       changed = true;
-      // Re-run the prompt on screen once the stack settles; replies that never
+      // Re-run the prompt on screen once the edits settle; replies that never
       // arrived are only retried if their run was still out.
       if (cur >= 0 && (hist[cur].original != null || running)) {
         clearTimeout(timer);

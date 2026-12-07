@@ -1,7 +1,7 @@
 import pytest
 import torch
 from engine_helpers import PERTURBED_ATTN, PERTURBED_EXPERTS
-from test_edits import LM, PROMPTS, direction, stack
+from test_edits import LM, PROMPTS, direction, doc
 from transformers import Inkling2LoopForConditionalGeneration
 
 MERGE = {"type": "merge", "with": "caveling-2-mini"}
@@ -19,13 +19,13 @@ def merged_names(m):
 
 def test_ratio_zero_is_noop(m):
     base = m.first_token_logits(PROMPTS)
-    m.apply(stack({**MERGE, "ratio": 0.0}))
+    m.apply(doc({**MERGE, "ratio": 0.0}))
     assert m.touched() == []
     assert torch.equal(m.first_token_logits(PROMPTS), base)
 
 
 def test_ratio_one_takes_the_other_model(m, other):
-    m.apply(stack({**MERGE, "ratio": 1.0}))
+    m.apply(doc({**MERGE, "ratio": 1.0}))
     for name in merged_names(m):
         assert torch.equal(m.tensors[name], other[name]), name
     attn = f"{LM}layers.{PERTURBED_ATTN[0]}.self_attn.o_proj.linear.weight"
@@ -41,13 +41,13 @@ def test_ratios_and_layers(m, other):
     bias = f"{LM}layers.{PERTURBED_EXPERTS}.mlp.gate.e_score_correction_bias"
     base = {n: m.tensors[n].clone() for n in (attn % 2, attn % 8, experts, bias)}
 
-    m.apply(stack({**MERGE, "ratio": 0.0, "attn_ratio": 1.0, "layers": [0, 5]}))
+    m.apply(doc({**MERGE, "ratio": 0.0, "attn_ratio": 1.0, "layers": [0, 5]}))
     assert torch.equal(m.tensors[attn % 2], other[attn % 2])
     assert torch.equal(m.tensors[attn % 8], base[attn % 8])
     assert torch.equal(m.tensors[experts], base[experts])
     assert all(".self_attn." in n for n in m.touched())
 
-    m.apply(stack({**MERGE, "ratio": 0.0, "expert_ratio": 0.5}))
+    m.apply(doc({**MERGE, "ratio": 0.0, "expert_ratio": 0.5}))
     half = (base[experts] + other[experts]) / 2
     torch.testing.assert_close(m.tensors[experts], half)
     torch.testing.assert_close(m.tensors[bias], (base[bias] + other[bias]) / 2)
@@ -61,15 +61,15 @@ def test_apply_order(m, directions):
     merge = {**MERGE, "ratio": 0.0, "attn_ratio": 0.5, "layers": [2, 2]}
     v = directions[2] / directions[2].norm()
 
-    m.apply(stack(merge, remove), lambda ref: directions)
+    m.apply(doc(merge, remove), lambda ref: directions)
     merge_first = m.tensors[name].clone()
     assert (v @ merge_first).abs().max() < 1e-5
 
     # Listing the edits the other way round changes nothing: merges always apply first.
-    m.apply(stack(remove, merge), lambda ref: directions)
+    m.apply(doc(remove, merge), lambda ref: directions)
     assert torch.equal(m.tensors[name], merge_first)
 
-    m.apply(stack({**remove, "on": False}, merge), lambda ref: directions)
+    m.apply(doc({**remove, "on": False}, merge), lambda ref: directions)
     only_merge = m.tensors[name].clone()
-    m.apply(stack(merge), lambda ref: directions)
+    m.apply(doc(merge), lambda ref: directions)
     assert torch.equal(m.tensors[name], only_merge)

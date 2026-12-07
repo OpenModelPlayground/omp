@@ -3,7 +3,7 @@
 import re
 
 import torch
-from omp_stack import StackError
+from omp_edits import EditsError
 from torch import Tensor
 
 LM = "model.language_model."
@@ -27,24 +27,24 @@ def tent(lo: int, hi: int, peak: int | None = None) -> dict[int, float]:
 
 def _layers(m, edit: dict) -> None:
     if edit["layers"][1] >= m.num_layers:
-        raise StackError(f"{edit['id']}: layers must be below {m.num_layers}")
+        raise EditsError(f"{edit['id']}: layers must be below {m.num_layers}")
 
 
 def check(m, edit: dict, removed: dict | None = None, top_k: int | None = None) -> None:
-    """Raise StackError if `edit` does not fit `m`. `removed` collects the experts removed per
-    layer by earlier edits of the same stack; `top_k` is the experts per token the stack ends with."""
+    """Raise EditsError if `edit` does not fit `m`. `removed` collects the experts removed per
+    layer by earlier edits in the same file; `top_k` is the experts per token the edits end with."""
     kind, eid = edit["type"], edit["id"]
     if kind == "direction":
         _layers(m, edit)
         lo, hi = edit["layers"]
         if "peak" in edit and not lo <= edit["peak"] <= hi:
-            raise StackError(f"{eid}: peak must be inside the layer range")
+            raise EditsError(f"{eid}: peak must be inside the layer range")
         if "source_layer" in edit and not 0 <= edit["source_layer"] < m.num_layers:
-            raise StackError(f"{eid}: source_layer must be below {m.num_layers}")
+            raise EditsError(f"{eid}: source_layer must be below {m.num_layers}")
     elif kind == "expert":
         _layers(m, edit)
         if max(edit["experts"]) >= m.num_experts:
-            raise StackError(f"{eid}: experts must be below {m.num_experts}")
+            raise EditsError(f"{eid}: experts must be below {m.num_experts}")
         if edit["mode"] == "remove":
             removed = {} if removed is None else removed
             top_k = top_k or m.experts_per_token
@@ -53,20 +53,20 @@ def check(m, edit: dict, removed: dict | None = None, top_k: int | None = None) 
                 gone = removed.setdefault(layer, set())
                 gone |= set(edit["experts"])
                 if m.num_experts - len(gone) < top_k:
-                    raise StackError(f"{eid}: layer {layer} would keep fewer than {top_k} experts")
+                    raise EditsError(f"{eid}: layer {layer} would keep fewer than {top_k} experts")
     elif kind == "structure":
         b = m.base_structure
         if "loop_passes" in edit and not 1 <= edit["loop_passes"] <= b["passes"]:
-            raise StackError(f"{eid}: loop_passes must be between 1 and {b['passes']}")
+            raise EditsError(f"{eid}: loop_passes must be between 1 and {b['passes']}")
         if "loop_range" in edit:
             start, end = edit["loop_range"]
             if start >= end or start % m.block_size or end % m.block_size:
-                raise StackError(f"{eid}: loop_range must be whole blocks of {m.block_size} layers")
+                raise EditsError(f"{eid}: loop_range must be whole blocks of {m.block_size} layers")
             # only the trained loop layers have the message gates a later pass needs
             if start < b["start"] or end > b["end"]:
-                raise StackError(f"{eid}: loop_range must be inside [{b['start']}, {b['end']}]")
+                raise EditsError(f"{eid}: loop_range must be inside [{b['start']}, {b['end']}]")
         if "experts_per_token" in edit and not 1 <= edit["experts_per_token"] <= b["top_k"]:
-            raise StackError(f"{eid}: experts_per_token must be between 1 and {b['top_k']}")
+            raise EditsError(f"{eid}: experts_per_token must be between 1 and {b['top_k']}")
     elif kind == "merge" and "layers" in edit:
         _layers(m, edit)
 
@@ -75,7 +75,7 @@ def apply(m, edit: dict, directions=None) -> None:
     kind = edit["type"]
     if kind == "direction":
         if directions is None:
-            raise StackError(f"{edit['id']}: no directions given")
+            raise EditsError(f"{edit['id']}: no directions given")
         direction(m, edit, directions)
     elif kind == "expert":
         expert(m, edit)
@@ -87,7 +87,7 @@ def apply(m, edit: dict, directions=None) -> None:
 
 def _unit(d: Tensor, m) -> Tensor:
     if tuple(d.shape) != (m.num_layers, m.hidden_size):
-        raise StackError(f"directions must have shape [{m.num_layers}, {m.hidden_size}]")
+        raise EditsError(f"directions must have shape [{m.num_layers}, {m.hidden_size}]")
     d = d.to(m.device, torch.float32)
     return d / d.norm(dim=-1, keepdim=True).clamp_min(1e-12)
 
@@ -161,9 +161,9 @@ def merge(m, edit: dict) -> None:
         if r == 0 or not m.tensors[name].is_floating_point():
             continue
         if name not in other.sources:
-            raise StackError(f"{edit['with']} has no tensor {name}")
+            raise EditsError(f"{edit['with']} has no tensor {name}")
         theirs = other.read(name).to(m.device)
         if theirs.shape != m.tensors[name].shape:
-            raise StackError(f"{edit['with']} does not match this model at {name}")
+            raise EditsError(f"{edit['with']} does not match this model at {name}")
         W = m.touch(name, from_disk=True)
         W.copy_(W.float().lerp(theirs.float(), r))

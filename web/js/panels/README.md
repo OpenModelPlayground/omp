@@ -5,7 +5,7 @@ without `panel` (or if the module fails to load) plain.js is used.
   export function mount(el, ctx) -> { update(state), destroy() }
 
 el      the main-panel area below the tab strip (the shell owns the tabs and the
-        stack text view; `state.active === 'toml'` hides `el`).
+        edits text view; `state.active === 'toml'` hides `el`).
 
 ctx.pid                project id
 ctx.project            { id, model, name }
@@ -22,7 +22,7 @@ ctx.store              get(), subscribe(fn) -> unsubscribe, set(patch)
                        reloadBenches(), addBench(extra) -> id (opens bench:<id>),
                        updateBench(id, patch) (debounced PUT), flushBench(id),
                        removeBench(id), rename(name), open(ref), close(ref), select(ref)
-                       Every stack change is one undo step and autosaves (debounced PATCH).
+                       Every change to the edits is one undo step and autosaves (debounced PATCH).
 ctx.api                js/api.js: one function per HTTP route
 ctx.jobs               start(kind, input, {onProgress}) -> job {id, promise, cancel()}
                        run(kind, input, opts) -> result; fraction(state) -> 0..1 | null
@@ -52,7 +52,7 @@ ctx.refOf(kind, id), ctx.parseRef(ref)   refs: "edit:e1", "probe:pr_x", "gallery
 ctx.layout             showBottom('bench'|'tune'|'exports'), setTabsVisible(bool)
 
 state (passed to update):
-  project { id, name, model, stack (TOML), fp, base_fp }, edits [...], probes [...],
+  project { id, name, model, toml, fp, base_fp }, edits [...], probes [...],
   gallery [...] (id "gallery:<name>"), benches [...], open [refs], active ref | null,
   saving, saveError, canUndo, canRedo,
   tune { editId, method, total, trials [{params, refusal, drift}], front [i], status, chosen },

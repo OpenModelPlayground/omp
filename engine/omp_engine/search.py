@@ -76,7 +76,7 @@ def hypervolume(trials: list[dict], ref: tuple[float, float] = (1.0, 1.0), mode=
 
 def tune(
     m,
-    stack: dict,
+    doc: dict,
     edit_id: str,
     directions,
     base: bench.Baseline,
@@ -87,9 +87,9 @@ def tune(
     seed: int | None = None,
 ) -> dict:
     """Minimise (refusal, drift) for a `remove` edit, (1 - refusal, drift) otherwise. Leaves the
-    original stack applied."""
-    index = next(i for i, e in enumerate(stack["edit"]) if e["id"] == edit_id)
-    edit = stack["edit"][index]
+    original edits applied."""
+    index = next(i for i, e in enumerate(doc["edit"]) if e["id"] == edit_id)
+    edit = doc["edit"][index]
     if edit["type"] != "direction":
         raise ValueError(f"{edit_id} is not a direction edit")
     optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -103,7 +103,7 @@ def tune(
                 break
             trial = study.ask()
             params = _params(trial, m.num_layers)
-            s = copy.deepcopy(stack)
+            s = copy.deepcopy(doc)
             s["edit"][index] = {**edited(edit, params), "on": True}
             m.apply(s, directions)
             score = bench.instant(m, base)
@@ -113,5 +113,5 @@ def tune(
             if on_trial:
                 on_trial(done)
     finally:
-        m.apply(stack, directions)
+        m.apply(doc, directions)
     return {"trials": done, "front": front([objectives(t, edit["mode"]) for t in done])}

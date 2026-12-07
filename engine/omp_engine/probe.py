@@ -57,7 +57,7 @@ def run(m, positive: list[str], negative: list[str]) -> ProbeResult:
 
 
 def project(m, positive: list[str], negative: list[str], directions: Tensor) -> list[dict]:
-    """Histograms per layer of both sets projected on `directions`, under the applied stack."""
+    """Histograms per layer of both sets projected on `directions`, under the applied edits."""
     directions = _unit(directions.cpu())
     pp, pn = _project(m, positive, directions), _project(m, negative, directions)
     return [_hist(pp[:, layer], pn[:, layer]) for layer in range(directions.shape[0])]

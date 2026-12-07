@@ -32,9 +32,9 @@ def chat(user, pid, export_id, raw, context=None):
         raise ApiError(400, "stream is not supported")
     project = db.get(f"USER#{user['uid']}", f"PROJECT#{pid}")
     export = db.get(f"PROJECT#{pid}", f"EXPORT#{export_id}") if project else None
-    if not export or export.get("served") is not True or not export.get("stack"):
+    if not export or export.get("served") is not True or not export.get("toml"):
         raise not_found()
-    data = {"messages": body["messages"], "stack": export["stack"]}
+    data = {"messages": body["messages"], "toml": export["toml"]}
     data["max_tokens"] = body.get("max_tokens", 256)
     status, out = jobs.create(user, pid, project, "chat", data, export_id)
     if status == 503:

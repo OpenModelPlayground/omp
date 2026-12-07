@@ -123,7 +123,7 @@ test('direction edit: picture, fit, strength, ghost', async (size) => {
     await setStrength(page, v);
     await measured(page, st, before);
     const jobs = humpsJobs(st);
-    check(`humps job for strength ${v}`, jobs.length === before + 1 && jobs.at(-1)[2].input.probe_id === 'pr_7hq2' && new RegExp(`strength = ${v}\\b`).test(jobs.at(-1)[2].input.stack));
+    check(`humps job for strength ${v}`, jobs.length === before + 1 && jobs.at(-1)[2].input.probe_id === 'pr_7hq2' && new RegExp(`strength = ${v}\\b`).test(jobs.at(-1)[2].input.toml));
     await shot(page, `edit-strength-${v}`);
     if (v === 1) sepAt1 = Number(await readEdit(page));
   }
@@ -243,13 +243,13 @@ test('other edits watch a probe', async (size) => {
   const t = await open(PROJ, { size });
   const { page, st } = t;
   for (const [i, name, sel] of [[2, 'expert', '[data-k="experts"]'], [3, 'structure', '.switch'], [4, 'merge', '[data-k="ratio"]']]) {
-    await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
+    await page.click(`.edits-list .srow:nth-child(${i}) .row-main`);
     await page.waitForSelector(`.pb-ctl ${sel}`);
     check(`${name}: watch picker`, await page.isVisible('.pb-watch select'));
     await shot(page, `other-${name}`);
   }
   // expert edit, measure the watched probe
-  await page.click('.stack-list .srow:nth-child(2) .row-main');
+  await page.click('.edits-list .srow:nth-child(2) .row-main');
   await page.waitForSelector('.pb-ctl [data-k="experts"]');
   check('expert layer marked', (await page.$$('.pb-cell.on')).length === 1);
   await page.click('.pb-head [data-k="b-measure"]');
@@ -264,7 +264,7 @@ test('other edits watch a probe', async (size) => {
   await page.waitForTimeout(1500);
   check('edit change re-measures', humpsJobs(st).length === n + 1);
   // structure edit shows its loop
-  await page.click('.stack-list .srow:nth-child(3) .row-main');
+  await page.click('.edits-list .srow:nth-child(3) .row-main');
   await page.waitForSelector('.pb-ctl .switch');
   check('loop drawn', /×3/.test(await page.textContent('.pb-loop')));
   check('no errors', !t.errors.length || console.log(t.errors));

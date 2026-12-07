@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build build/api.zip with omp_api and omp_stack at the zip root (boto3 comes from the runtime).
+# Build build/api.zip with omp_api and omp_edits at the zip root (boto3 comes from the runtime).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
@@ -9,7 +9,7 @@ import os
 import zipfile
 
 with zipfile.ZipFile("build/api.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for root in ("api/omp_api", "shared/omp_stack"):
+    for root in ("api/omp_api", "shared/omp_edits"):
         base = os.path.dirname(root)
         for folder, dirs, files in os.walk(root):
             dirs[:] = [d for d in dirs if d != "__pycache__"]

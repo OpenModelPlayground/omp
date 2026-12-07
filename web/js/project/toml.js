@@ -1,6 +1,6 @@
 import { h, key, busy } from '../ui.js';
 
-// Text view of the stack: shows the TOML from the API; Apply sends it back.
+// Text view of the edits: shows the TOML from the API; Apply sends it back.
 export function mountToml(el, ctx) {
   const { store } = ctx;
   const ta = h('textarea.toml', { spellcheck: false, 'aria-label': 'Edits text', autocapitalize: 'off', autocomplete: 'off', wrap: 'off' });
@@ -9,7 +9,7 @@ export function mountToml(el, ctx) {
   const reload = key('Reload', async () => {
     dirty = false;
     err.textContent = '';
-    try { ta.value = await store.reloadStack(); } catch (e) { err.textContent = e.message; }
+    try { ta.value = await store.reloadEdits(); } catch (e) { err.textContent = e.message; }
   });
   let dirty = false;
   let shown = null;
@@ -36,7 +36,7 @@ export function mountToml(el, ctx) {
   el.append(h('section.toml-view', { 'aria-label': 'Edits text' }, h('div.keys.toml-bar', apply, reload, err), ta));
 
   function update(state, force) {
-    const text = state.project?.stack ?? '';
+    const text = state.project?.toml ?? '';
     if ((dirty && !force) || text === shown) return;
     shown = text;
     ta.value = text;

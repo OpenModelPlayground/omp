@@ -3,7 +3,7 @@
   {
    "id": "x_r2d",
    "name": "refusal-off v1",
-   "stack": "version = 1\nmodel = \"inkling-2-mini\"\n",
+   "toml": "version = 1\nmodel = \"inkling-2-mini\"\n",
    "fp": "9f1c2ab04de37710",
    "status": "ready",
    "served": true,
@@ -13,7 +13,7 @@
   {
    "id": "x_p0e",
    "name": "draft",
-   "stack": "",
+   "toml": "",
    "fp": "1111",
    "status": "ready",
    "served": false,

@@ -30,7 +30,7 @@ class Env:
         )
         store.put(
             {"PK": f"USER#{self.uid}", "SK": f"PROJECT#{self.pid}", "name": "p"}
-            | {"model": "inkling-2-mini", "stack": "", "created": 1, "updated": 1}
+            | {"model": "inkling-2-mini", "toml": "", "created": 1, "updated": 1}
         )
         self.lease_id = None
 

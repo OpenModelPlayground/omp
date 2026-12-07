@@ -1,6 +1,6 @@
 // Variant B: the two humps. Every prompt placed along the probe's direction gives
 // two humps per layer, one per prompt set; the layers are stacked as a ridgeline.
-// A direction edit shows the humps under the current stack, measured by a `humps`
+// A direction edit shows the humps under the current edits, measured by a `humps`
 // job, moving from where they were to where they are now.
 const NS = 'http://www.w3.org/2000/svg';
 const Q = 96; // quantiles per hump
@@ -489,10 +489,10 @@ export function mount(el, ctx) {
     errEl.textContent = '';
     setProgress(0);
     try {
-      const stack = await ctx.store.flush();
+      const toml = await ctx.store.flush();
       if (token !== me) return;
       const sig = editsSig(ctx.store.get());
-      const j = await ctx.jobs.start('humps', { probe_id: pid, stack }, {
+      const j = await ctx.jobs.start('humps', { probe_id: pid, toml }, {
         onProgress: (st) => { if (token === me) setProgress(ctx.jobs.fraction(st) ?? 0); },
       });
       if (token !== me) { j.cancel(); return; }

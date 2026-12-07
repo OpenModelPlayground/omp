@@ -101,20 +101,20 @@ def test_projects(user):
     r = user.api.patch(f"/v1/projects/{pid}", {"name": "renamed", "edits": EDITS})
     assert r.status == 200, r
     assert r["name"] == "renamed" and r["edits"] == EDITS
-    assert 'probe = "gallery:refusal"' in r["stack"]
+    assert 'probe = "gallery:refusal"' in r["toml"]
     fp = r["fp"]
 
-    toml = r["stack"].replace('id = "e1"', 'id = "other"')
-    r = user.api.patch(f"/v1/projects/{pid}", {"stack": toml})
+    toml = r["toml"].replace('id = "e1"', 'id = "other"')
+    r = user.api.patch(f"/v1/projects/{pid}", {"toml": toml})
     assert r.status == 200 and r["edits"][0]["id"] == "other" and r["fp"] == fp
     assert r["fp"] != r["base_fp"]
 
     bad = [
-        {"stack": "version = 1\nmodel = 'caveling-2-mini'\n"},
-        {"stack": "nonsense = ["},
+        {"toml": "version = 1\nmodel = 'caveling-2-mini'\n"},
+        {"toml": "nonsense = ["},
         {"edits": [{"id": "e1", "type": "direction"}]},
         {"edits": [EDITS[0] | {"probe": "pr_missing"}]},
-        {"edits": EDITS, "stack": toml},
+        {"edits": EDITS, "toml": toml},
     ]
     for body in bad:
         r = user.api.patch(f"/v1/projects/{pid}", body)
@@ -150,7 +150,7 @@ def test_probes_and_benches(user, project):
     missing = {"name": "q", "positive": ["z"], "negative": ["c"]}
     assert user.api.put(f"{base}/probes/pr_missing", missing).status == 404
 
-    # A stack may reference a project probe once it exists.
+    # Edits may reference a project probe once it exists.
     edit = EDITS[0] | {"probe": probe["id"]}
     assert user.api.patch(base, {"edits": [edit]}).status == 200
     assert user.api.delete(f"{base}/probes/{probe['id']}").status == 200
@@ -200,7 +200,7 @@ def test_ownership_isolation(emu, user, other, project):
     bench = user.api.post(f"{base}/benches", {"name": "b", "kind": "refusal", "items": ["x"]})
     job = user.api.post(
         f"{base}/jobs",
-        {"kind": "chat", "input": {"messages": [{"role": "user", "content": "hi"}], "stack": ""}},
+        {"kind": "chat", "input": {"messages": [{"role": "user", "content": "hi"}], "toml": ""}},
     )
     assert job.status == 201
     o = other.api

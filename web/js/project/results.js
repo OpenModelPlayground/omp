@@ -1,4 +1,4 @@
-// Benchmark results for the current stack and the original model, shared by the
+// Benchmark results for the current edits and the original model, shared by the
 // bottom panel and the benchmark editor. Keys: "instant" | "quick" | "full" | "custom:<bench_id>".
 import * as api from '../api.js';
 import { h, icon, fmt } from '../ui.js';
@@ -110,11 +110,11 @@ export function createResults(ctx) {
     emit();
     try {
       if (benchId) await store.flushBench?.(benchId);
-      const stack = await store.flush();
+      const toml = await store.flush();
       const fp = store.get().project.fp;
-      const input = (s) => ({ tier, stack: s, ...(benchId ? { bench_id: benchId } : {}) });
+      const input = (s) => ({ tier, toml: s, ...(benchId ? { bench_id: benchId } : {}) });
       const onProgress = (s) => { const f = ctx.jobs.fraction(s); if (f != null) { running.set(key, f); emit(); } };
-      const jobs = [ctx.jobs.run('bench', input(stack), { onProgress }).then((r) => { (cache[fp] ||= {})[key] = r; })];
+      const jobs = [ctx.jobs.run('bench', input(toml), { onProgress }).then((r) => { (cache[fp] ||= {})[key] = r; })];
       if (!original[key] || benchId) jobs.push(ctx.jobs.run('bench', input(''), {}).then((r) => { original[key] = r; }));
       await Promise.all(jobs);
     } catch (e) {

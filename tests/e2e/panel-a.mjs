@@ -70,7 +70,7 @@ async function center(page, sel) {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 }
 
-const editRow = (page, id) => page.click(`.stack-list .srow[data-id="${id}"] .row-main`);
+const editRow = (page, id) => page.click(`.edits-list .srow[data-id="${id}"] .row-main`);
 const edit = (st, id) => st.project.edits.find((e) => e.id === id);
 
 // The whole column is visible without scrolling.

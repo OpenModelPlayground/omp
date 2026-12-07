@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable, Iterator
 
-import omp_stack
+import omp_edits
 import torch
 from torch import Tensor, nn
 from transformers import AutoTokenizer, Inkling2LoopForConditionalGeneration
@@ -146,11 +146,11 @@ class Model:
             self._others[model_id] = Checkpoint(source(model_id), self.hf)
         return self._others[model_id]
 
-    def check(self, stack: dict) -> None:
-        if stack["model"] != self.id:
-            raise omp_stack.StackError("stack is for another model")
-        on = [e for e in stack["edit"] if e["on"]]
-        # routing uses the experts per token the whole stack ends with
+    def check(self, doc: dict) -> None:
+        if doc["model"] != self.id:
+            raise omp_edits.EditsError("doc is for another model")
+        on = [e for e in doc["edit"] if e["on"]]
+        # routing uses the experts per token the edits end with
         top_k = self.base_structure["top_k"]
         for edit in on:
             if edit["type"] == "structure":
@@ -160,11 +160,11 @@ class Model:
             edits.check(self, edit, removed, top_k)
 
     @torch.no_grad()
-    def apply(self, stack: dict, directions: Directions | None = None) -> None:
+    def apply(self, doc: dict, directions: Directions | None = None) -> None:
         """Restore the base model, then apply the switched-on edits in order."""
         self.reset()
-        self.check(stack)
-        for edit in stack["edit"]:
+        self.check(doc)
+        for edit in doc["edit"]:
             if edit["on"]:
                 edits.apply(self, edit, directions)
 

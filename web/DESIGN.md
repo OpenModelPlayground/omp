@@ -4,7 +4,7 @@
 
 - Artifact type: SaaS application with a three-panel IDE at its centre; auth pages, a project list, settings and a profile share the same system.
 - Positioning: technical, utilitarian.
-- Audience: people who change open-weight model behaviour by hand and read the numbers that come back. Primary action: change the stack, run a benchmark, read the result.
+- Audience: people who change open-weight model behaviour by hand and read the numbers that come back. Primary action: change the edits, run a benchmark, read the result.
 - Adjectives: exact, instrumental, quiet, legible, physical.
 - Visual word translations:
   - exact -> numbers in tabular figures, set in recessed readout windows; layer ranges drawn on a 24-cell scale, never only typed.
@@ -24,13 +24,13 @@
 - Candidates considered: "Bench" (instrument front panel), "Channel strip" (mixing console, edits as strips with mute and fader), "Drafting sheet" (engineering drawing with dimension lines). Picked by a fixed external rule (letters in the product name, mod 3), which landed on Bench.
 - Defining trait: two materials only. Grey panel for everything you set; a charcoal bezel for the frame and for every reading the machine gives back.
 - Signature move: readout windows. Every number the GPU produces (credits, time running, benchmark original -> edited, separation, tune results) sits in a small recessed charcoal window in lit amber tabular figures. Nothing else on the page uses amber.
-- Supporting device: the layer scale, a 24-cell strip that shows which layers an edit touches (in the stack list and inside every layer range control). It carries information; it is never decoration.
+- Supporting device: the layer scale, a 24-cell strip that shows which layers an edit touches (in the edits list and inside every layer range control). It carries information; it is never decoration.
 
 ## Typography
 
 - UI and body: Barlow | source: Google Fonts repository (github.com/google/fonts, ofl/barlow) | license: OFL 1.1. A grotesk drawn from California highway signage; reads like engraved panel lettering.
 - Labels, headings, tabs: Barlow Semi Condensed | same source | OFL 1.1. Narrower so labels fit dense panels without shrinking below 13px.
-- Mono: IBM Plex Mono | Google Fonts repository (ofl/ibmplexmono) | OFL 1.1. Used for the readout digits, the stack TOML text and endpoint paths only. Never for small grey labels.
+- Mono: IBM Plex Mono | Google Fonts repository (ofl/ibmplexmono) | OFL 1.1. Used for the readout digits, the edits TOML text and endpoint paths only. Never for small grey labels.
 - Scale: ratio 1.125 (major second), a deliberate tight choice for a dense tool, base 14px for UI.
 
 | step | size | line-height | use |
@@ -127,7 +127,7 @@
 ## Accessibility
 
 - Contrast: AA verified for every text pair above. Focus: visible ring on every control; never obscured by the frame.
-- Keyboard: all controls reachable; instruments are sliders, radios or toggles with arrow, Space and Enter handling; seams resize with arrow keys; Ctrl/Cmd+Z and Shift+Z for stack undo and redo outside text fields.
+- Keyboard: all controls reachable; instruments are sliders, radios or toggles with arrow, Space and Enter handling; seams resize with arrow keys; Ctrl/Cmd+Z and Shift+Z for edits undo and redo outside text fields.
 - Targets: at least 24px; icon keys 28px.
 - Colour independence: on/off is a switch position plus state; selection is fill plus a left notch in the bezel colour; the trade-off front is filled markers joined by a line, other trials hollow.
 - Reduced motion: honoured.

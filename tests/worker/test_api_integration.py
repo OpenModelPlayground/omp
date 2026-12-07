@@ -38,7 +38,7 @@ def test_api_jobs_with_real_worker(store, worker):
     assert store.get(f"PROJECT#{env.pid}", f"PROBE#{probe_id}")["status"] == "ready"
     assert leases.current(env.uid)["status"] == "ready"
 
-    stack = f"""version = 1
+    toml = f"""version = 1
 model = "inkling-2-mini"
 
 [[edit]]
@@ -49,14 +49,12 @@ mode = "remove"
 strength = 1.0
 layers = [1, 2]
 """
-    status, out = jobs.create(user, env.pid, project, "bench", {"tier": "instant", "stack": stack})
+    status, out = jobs.create(user, env.pid, project, "bench", {"tier": "instant", "toml": toml})
     assert status == 201
     bench = wait(out["job_id"])
     assert bench["status"] == "done" and set(bench["result"]) == {"refusal", "drift"}
-    renamed = stack.replace('id = "e1"', 'id = "other"')
-    status, out = jobs.create(
-        user, env.pid, project, "bench", {"tier": "instant", "stack": renamed}
-    )
+    renamed = toml.replace('id = "e1"', 'id = "other"')
+    status, out = jobs.create(user, env.pid, project, "bench", {"tier": "instant", "toml": renamed})
     assert (status, out) == (200, {"cached": True, "result": bench["result"]})
 
     # a running job cancelled through the API
@@ -65,7 +63,7 @@ layers = [1, 2]
         env.pid,
         project,
         "chat",
-        {"messages": [{"role": "user", "content": "hi"}], "stack": "", "max_tokens": 1000},
+        {"messages": [{"role": "user", "content": "hi"}], "toml": "", "max_tokens": 1000},
     )
     while jobs.read(user, out["job_id"])["status"] == "queued":
         time.sleep(0.05)

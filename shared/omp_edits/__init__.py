@@ -1,4 +1,4 @@
-"""Stack file: parse, validate shape, dump, fingerprint. Standard library only."""
+"""Edits file: parse, validate shape, dump, fingerprint. Standard library only."""
 
 import hashlib
 import json
@@ -44,7 +44,7 @@ _ORDER = {t: list(f) for t, f in _FIELDS.items()}
 APPLY_ORDER = ("merge", "direction", "expert", "structure")
 
 
-class StackError(ValueError):
+class EditsError(ValueError):
     pass
 
 
@@ -69,57 +69,57 @@ def _check(name, value, kind):
     else:
         ok = _is(value, kind)
     if not ok:
-        raise StackError(f"bad value for {name}")
+        raise EditsError(f"bad value for {name}")
 
 
 def validate(doc):
-    """Check the shape of a parsed stack and return it normalised."""
+    """Check the shape of a parsed edits file and return it normalised."""
     if not isinstance(doc, dict):
-        raise StackError("edits file must be a table")
+        raise EditsError("edits file must be a table")
     if doc.get("version", VERSION) != VERSION:
-        raise StackError("unsupported version")
+        raise EditsError("unsupported version")
     model = doc.get("model")
     if model not in MODELS:
-        raise StackError("unknown model")
+        raise EditsError("unknown model")
     edits = doc.get("edit", [])
     if not isinstance(edits, list) or len(edits) > MAX_EDITS:
-        raise StackError("bad edit list")
+        raise EditsError("bad edit list")
     out, seen = [], set()
     for raw in edits:
         if not isinstance(raw, dict):
-            raise StackError("edit must be a table")
+            raise EditsError("edit must be a table")
         kind = raw.get("type")
         if kind not in _FIELDS:
-            raise StackError("unknown edit type")
+            raise EditsError("unknown edit type")
         eid = raw.get("id")
         if not isinstance(eid, str) or not eid or len(eid) > 40 or eid in seen:
-            raise StackError("edit id missing or repeated")
+            raise EditsError("edit id missing or repeated")
         seen.add(eid)
         on = raw.get("on", True)
         if not isinstance(on, bool):
-            raise StackError("bad value for on")
+            raise EditsError("bad value for on")
         edit = {"id": eid, "type": kind, "on": on}
         fields = _FIELDS[kind]
         for key in raw:
             if key not in fields and key not in ("id", "type", "on"):
-                raise StackError(f"unknown field {key}")
+                raise EditsError(f"unknown field {key}")
         for name, (spec, required) in fields.items():
             if name in raw:
                 _check(name, raw[name], spec)
                 edit[name] = raw[name]
             elif required:
-                raise StackError(f"{kind} edit needs {name}")
+                raise EditsError(f"{kind} edit needs {name}")
         if kind == "direction":
             if not 0 <= edit["strength"] <= 2:
-                raise StackError("strength must be between 0 and 2")
+                raise EditsError("strength must be between 0 and 2")
             if (edit["mode"] == "link") != ("to" in edit):
-                raise StackError("to is for link edits")
+                raise EditsError("to is for link edits")
         if kind == "merge":
             if edit["with"] == model:
-                raise StackError("cannot merge a model with itself")
+                raise EditsError("cannot merge a model with itself")
             for name in ("ratio", "attn_ratio", "expert_ratio"):
                 if name in edit and not 0 <= edit[name] <= 1:
-                    raise StackError(f"{name} must be between 0 and 1")
+                    raise EditsError(f"{name} must be between 0 and 1")
         out.append(edit)
     out.sort(key=lambda e: APPLY_ORDER.index(e["type"]))
     return {"version": VERSION, "model": model, "edit": out}
@@ -127,11 +127,11 @@ def validate(doc):
 
 def parse(text):
     if len(text) > 100_000:
-        raise StackError("edits file too large")
+        raise EditsError("edits file too large")
     try:
         doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
-        raise StackError(f"invalid TOML: {err}") from None
+        raise EditsError(f"invalid TOML: {err}") from None
     return validate(doc)
 
 
@@ -170,7 +170,7 @@ def probes(doc):
 
 
 def fingerprint(doc, probe_fps=None):
-    """Identity of what a stack does: ids and switched-off edits do not count."""
+    """Identity of what an edits file does: ids and switched-off edits do not count."""
     doc = validate(doc)
     edits = [{k: v for k, v in e.items() if k not in ("id", "on")} for e in doc["edit"] if e["on"]]
     fps = {ref: (probe_fps or {}).get(ref, "") for ref in probes(doc)}

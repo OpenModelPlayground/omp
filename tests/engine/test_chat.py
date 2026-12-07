@@ -2,7 +2,7 @@ import json
 
 import pytest
 from omp_engine import chat
-from test_edits import direction, stack
+from test_edits import direction, doc
 
 MESSAGES = [{"role": "user", "content": "Say hello."}]
 
@@ -22,11 +22,11 @@ def test_generate_stops(m):
 
 def test_compare(m, directions):
     original = chat.generate(m, MESSAGES, max_tokens=4)
-    s = stack(direction(layers=[0, 17], strength=2.0, targets=["attn", "mlp"]))
+    s = doc(direction(layers=[0, 17], strength=2.0, targets=["attn", "mlp"]))
     r = chat.compare(m, MESSAGES, s, lambda ref: directions, max_tokens=4)
     assert r["original"] == original
     assert r["edited"] == chat.generate(m, MESSAGES, max_tokens=4)
-    assert m.touched()  # the stack stays applied
+    assert m.touched()  # the doc stays applied
     assert 0 < len(r["tokens"]) <= 4
     assert "".join(t["text"] for t in r["tokens"]).strip() == r["edited"]
     assert any(abs(t["shift"]) > 1e-4 for t in r["tokens"])

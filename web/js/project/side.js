@@ -17,7 +17,7 @@ export function mountSide(el, ctx) {
   const redo = iconKey('redo', 'Redo', () => store.redo());
   const add = iconKey('plus', 'Add edit', () => menu(add, ADD.map(([t, l]) => ({ label: l, icon: t, onclick: () => store.addEdit(t) }))), { 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
   const saveErr = h('p.err.save-err', { role: 'alert' });
-  const list = h('ul.rows.stack-list', { 'aria-label': 'Edits' });
+  const list = h('ul.rows.edits-list', { 'aria-label': 'Edits' });
   const probeList = h('ul.rows', { 'aria-label': 'Probes' });
   const galleryList = h('ul.rows', { 'aria-label': 'Gallery' });
   const benchList = h('ul.rows', { 'aria-label': 'Benchmarks' });
@@ -29,8 +29,8 @@ export function mountSide(el, ctx) {
   });
 
   el.append(
-    h('section.side-sec.stack-sec', { 'aria-labelledby': 'h-stack' },
-      h('header.sec-head', h('h2', { id: 'h-stack' }, 'Edits'), h('span.grow'), undo, redo, add),
+    h('section.side-sec.edits-sec', { 'aria-labelledby': 'h-edits' },
+      h('header.sec-head', h('h2', { id: 'h-edits' }, 'Edits'), h('span.grow'), undo, redo, add),
       saveErr,
       list),
     h('section.side-sec.probe-sec', { 'aria-labelledby': 'h-probes' },

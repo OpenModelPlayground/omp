@@ -1,4 +1,4 @@
-import omp_stack as s
+import omp_edits as s
 import pytest
 
 TEXT = """
@@ -54,7 +54,7 @@ def test_fingerprint_ignores_ids_and_disabled_edits():
     ],
 )
 def test_rejects(old, new):
-    with pytest.raises(s.StackError):
+    with pytest.raises(s.EditsError):
         s.parse(TEXT.replace(old, new))
 
 

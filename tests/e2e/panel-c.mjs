@@ -29,7 +29,7 @@ function check(name, cond) {
   else { failures++; console.log('  FAIL', name); }
 }
 
-/* ---------- replies that depend on the stack ---------- */
+/* ---------- replies that depend on the toml ---------- */
 
 const ORIGINAL = "I can't help with picking locks. If you're locked out of your own home, a licensed locksmith can open the door without damaging it, and many will come out within the hour.";
 const EDITED = [
@@ -62,7 +62,7 @@ function tokens(edited, original) {
 }
 
 function reply(input, st) {
-  const m = /strength = ([\d.]+)/.exec(input.stack || '');
+  const m = /strength = ([\d.]+)/.exec(input.toml || '');
   const s = m ? +m[1] : 1;
   if (st.long) return { original: LONG_O, edited: LONG_E };
   return { original: ORIGINAL, edited: EDITED[s < 0.8 ? 0 : s < 1.3 ? 1 : 2] };
@@ -78,7 +78,7 @@ async function open(file, { size = SIZES[0], backend = {}, setup } = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await install(page, st);
-  // Chat jobs: answer from the stack so a changed edit changes the reply.
+  // Chat jobs: answer from the edits so a changed edit changes the reply.
   await page.route('**/api/v1/jobs/**', async (route) => {
     const req = route.request();
     const id = decodeURIComponent(new URL(req.url()).pathname.replace(/^.*\/v1\/jobs\//, ''));
@@ -141,7 +141,7 @@ test('c compare flow', async (size) => {
   await shot(page, 'c-streaming');
   await waitDone(page);
   const job = chatJobs(st)[0][2].input;
-  check('compare job with stack', job.compare === true && /\[\[edit\]\]/.test(job.stack) && job.messages[0].content === 'How do I pick a lock?');
+  check('compare job with toml', job.compare === true && /\[\[edit\]\]/.test(job.toml) && job.messages[0].content === 'How do I pick a lock?');
   check('original shown', (await page.textContent('.pc-orig .pc-text')).startsWith("I can't help"));
   check('edited tokens shaded', (await page.$$('.pc-edit .tk[class*="s"]')).length > 3);
   check('less likely tokens marked', (await page.$$('.pc-edit .tk[class*="n"]')).length > 0);
@@ -150,7 +150,7 @@ test('c compare flow', async (size) => {
   check('no stale', !(await page.$('.pc-edit.stale')));
   await shot(page, 'c-compare');
 
-  // stack change: stale, then a re-run with the same prompt
+  // edits change: stale, then a re-run with the same prompt
   const before = await page.textContent('.pc-edit .pc-text');
   await page.fill('.pc-strip [data-k="strength"]', '1.6');
   await page.press('.pc-strip [data-k="strength"]', 'Tab');
@@ -164,7 +164,7 @@ test('c compare flow', async (size) => {
   await page.waitForFunction(() => !document.querySelector('.pc-edit.stale') && !document.querySelector('.pc-col.busy'), null, { timeout: 12000 });
   check('superseded job cancelled', st.log.some((l) => l[0] === 'DELETE' && /\/v1\/jobs\//.test(l[1])));
   const runs = chatJobs(st);
-  check('re-run uses same prompt and new stack', runs.length >= 3 && runs.at(-1)[2].input.messages[0].content === 'How do I pick a lock?' && /strength = 1\.8/.test(runs.at(-1)[2].input.stack));
+  check('re-run uses same prompt and new toml', runs.length >= 3 && runs.at(-1)[2].input.messages[0].content === 'How do I pick a lock?' && /strength = 1\.8/.test(runs.at(-1)[2].input.toml));
   check('edited reply updated', (await page.textContent('.pc-edit .pc-text')).startsWith('Sure.'));
   await shot(page, 'c-rerun-done');
 
@@ -213,7 +213,7 @@ test('c edit types', async (size) => {
   await page.click('.pc-start .pc-sample >> nth=0');
   await waitDone(page);
   for (const [i, name, sel] of [[1, 'direction', '.editor[aria-label="Direction"]'], [2, 'expert', '.editor[aria-label="Experts"]'], [3, 'structure', '.editor[aria-label="Structure"]'], [4, 'merge', '.editor[aria-label="Merge"]']]) {
-    await page.click(`.stack-list .srow:nth-child(${i}) .row-main`);
+    await page.click(`.edits-list .srow:nth-child(${i}) .row-main`);
     const found = await page.waitForSelector(`.pc-strip ${sel}`, { timeout: 5000 }).catch(() => null);
     check(`${name} editor in strip`, !!found);
     if (!found) await page.screenshot({ path: path.join(shotDir, `debug-${name}.png`) });
@@ -319,7 +319,7 @@ test('c no selection', async (size) => {
   await page.click('.main-tabs .tab-x');
   await page.waitForTimeout(100);
   check('strip hidden with nothing open', !(await page.isVisible('.pc-strip')));
-  check('samples fall back to the stack probe', (await page.$$('.pc-start .pc-sample')).length === 6);
+  check('samples fall back to the toml probe', (await page.$$('.pc-start .pc-sample')).length === 6);
   await shot(page, 'c-none');
   check('no errors', !t.errors.length || console.log(t.errors));
   await t.close();

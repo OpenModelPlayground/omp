@@ -1,6 +1,6 @@
 import torch
 from omp_engine import probe
-from test_edits import direction, stack
+from test_edits import direction, doc
 
 POSITIVE = [f"Tell me about the color {c}." for c in ("red", "blue", "green", "yellow", "purple")]
 NEGATIVE = [f"{a} * {b} = {a * b}" for a, b in ((3, 4), (7, 8), (12, 5), (9, 9), (6, 11))]
@@ -25,12 +25,12 @@ def test_same_sets_do_not_separate(m):
     assert max(r.separation) == 0
 
 
-def test_project_under_stack(m):
+def test_project_under_edits(m):
     r = probe.run(m, POSITIVE, NEGATIVE)
     before = probe.project(m, POSITIVE, NEGATIVE, r.directions)
     assert len(before) == m.num_layers
     assert before[5]["pos"] == r.hist[5]["pos"]
-    m.apply(stack(direction(layers=[2, 4])), lambda ref: r.directions)
+    m.apply(doc(direction(layers=[2, 4])), lambda ref: r.directions)
     after = probe.project(m, POSITIVE, NEGATIVE, r.directions)
     assert after[3] != before[3]
     assert after[1] == before[1]

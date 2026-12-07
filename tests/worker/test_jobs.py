@@ -3,7 +3,7 @@
 import json
 import time
 
-import omp_stack
+import omp_edits
 import pytest
 from safetensors.torch import load as st_load
 
@@ -12,7 +12,7 @@ NEG = ["3 * 4 = 12", "7 * 8 = 56"]
 MESSAGES = [{"role": "user", "content": "Say hello."}]
 
 
-def gallery_stack(strength=1.0, **kw):
+def gallery_edits(strength=1.0, **kw):
     doc = {
         "version": 1,
         "model": "inkling-2-mini",
@@ -22,7 +22,7 @@ def gallery_stack(strength=1.0, **kw):
             | kw
         ],
     }
-    return omp_stack.dump(doc)
+    return omp_edits.dump(doc)
 
 
 def done(env, kind, data, timeout=120):
@@ -54,8 +54,8 @@ def test_probe_and_humps(serving, env, store):
     raw = store.read(f"users/{env.uid}/projects/{env.pid}/probes/{probe_id}.safetensors")
     assert tuple(st_load(raw)["directions"].shape) == (18, 256)
 
-    stack = gallery_stack().replace("gallery:tiny", probe_id)
-    item = done(env, "humps", {"probe_id": probe_id, "stack": stack})
+    toml = gallery_edits().replace("gallery:tiny", probe_id)
+    item = done(env, "humps", {"probe_id": probe_id, "toml": toml})
     hist = item["result"]["hist"]
     assert len(hist) == 18 and hist[1] == result["hist"][1] and hist[4] != result["hist"][4]
 
@@ -66,7 +66,7 @@ def test_bench_tiers(serving, env, store, monkeypatch):
     monkeypatch.setattr(bench, "FULL_TOKENS", 4)
     for tier in ("instant", "quick", "full"):
         key = f"RESULT#fp{tier}#{tier}"
-        item = done(env, "bench", {"tier": tier, "stack": "", "fp": "x", "result_key": key})
+        item = done(env, "bench", {"tier": tier, "toml": "", "fp": "x", "result_key": key})
         assert store.get(f"PROJECT#{env.pid}", key)["result"] == item["result"]
     r = store.get(f"PROJECT#{env.pid}", "RESULT#fpinstant#instant")["result"]
     assert 0 < r["refusal"] < 1 and r["drift"] < 1e-3
@@ -74,10 +74,10 @@ def test_bench_tiers(serving, env, store, monkeypatch):
     full = store.get(f"PROJECT#{env.pid}", "RESULT#fpfull#full")["result"]
     assert full["total"] == 2 and len(full["samples"]) == 2
 
-    edited = done(env, "bench", {"tier": "instant", "stack": gallery_stack(2.0)})["result"]
+    edited = done(env, "bench", {"tier": "instant", "toml": gallery_edits(2.0)})["result"]
     assert edited["drift"] > 0
-    fp = omp_stack.fingerprint(
-        omp_stack.parse(gallery_stack(2.0)), {"gallery:tiny": "gallery:tiny"}
+    fp = omp_edits.fingerprint(
+        omp_edits.parse(gallery_edits(2.0)), {"gallery:tiny": "gallery:tiny"}
     )
     assert store.get(f"PROJECT#{env.pid}", f"RESULT#{fp}#instant")["result"] == edited
 
@@ -97,7 +97,7 @@ def test_bench_tiers(serving, env, store, monkeypatch):
         key = f"RESULT#x#custom:b_{kind}"
         data = {
             "tier": "custom",
-            "stack": "",
+            "toml": "",
             "bench_id": f"b_{kind}",
             "fp": "x",
             "result_key": key,
@@ -111,37 +111,37 @@ def test_gallery_chat_and_reapply(serving, env, store, model, monkeypatch):
     calls = []
     apply = model.apply
     monkeypatch.setattr(model, "apply", lambda *a, **k: calls.append(1) or apply(*a, **k))
-    stack = gallery_stack()
-    first = done(env, "chat", {"messages": MESSAGES, "stack": stack, "max_tokens": 3})
+    toml = gallery_edits()
+    first = done(env, "chat", {"messages": MESSAGES, "toml": toml, "max_tokens": 3})
     assert isinstance(first["result"]["text"], str)
     assert store.read("models/inkling-2-mini/gallery/tiny.safetensors") is not None
     assert len(calls) == 1
-    again = done(env, "chat", {"messages": MESSAGES, "stack": stack, "max_tokens": 3})
+    again = done(env, "chat", {"messages": MESSAGES, "toml": toml, "max_tokens": 3})
     assert again["result"] == first["result"] and len(calls) == 1
     # switched-off edits and ids do not change the fingerprint
-    same = stack.replace('id = "e1"', 'id = "other"')
-    done(env, "chat", {"messages": MESSAGES, "stack": same, "max_tokens": 3})
+    same = toml.replace('id = "e1"', 'id = "other"')
+    done(env, "chat", {"messages": MESSAGES, "toml": same, "max_tokens": 3})
     assert len(calls) == 1
-    done(env, "chat", {"messages": MESSAGES, "stack": "", "max_tokens": 3})
+    done(env, "chat", {"messages": MESSAGES, "toml": "", "max_tokens": 3})
     assert len(calls) == 2
 
-    r = done(env, "chat", {"messages": MESSAGES, "stack": stack, "compare": True, "max_tokens": 3})
+    r = done(env, "chat", {"messages": MESSAGES, "toml": toml, "compare": True, "max_tokens": 3})
     r = r["result"]
     assert set(r) == {"original", "edited", "tokens"} and r["edited"] == first["result"]["text"]
     assert all(set(t) == {"text", "shift"} for t in r["tokens"])
     calls.clear()
-    done(env, "chat", {"messages": MESSAGES, "stack": stack, "max_tokens": 3})
-    assert calls == []  # compare left the stack applied
+    done(env, "chat", {"messages": MESSAGES, "toml": toml, "max_tokens": 3})
+    assert calls == []  # compare left the toml applied
 
 
 def test_agent(serving, env):
-    item = done(env, "agent", {"messages": MESSAGES, "stack": "", "max_tokens": 3})
+    item = done(env, "agent", {"messages": MESSAGES, "toml": "", "max_tokens": 3})
     steps = item["result"]["steps"]
     assert steps and all(s["type"] in ("text", "call", "result") for s in steps)
 
 
 def test_tune(serving, env):
-    data = {"stack": gallery_stack(), "edit_id": "e1", "method": "sweep", "trials": 3}
+    data = {"toml": gallery_edits(), "edit_id": "e1", "method": "sweep", "trials": 3}
     item = done(env, "tune", data)
     r = item["result"]
     assert len(r["trials"]) == 3 and r["front"]
@@ -150,30 +150,30 @@ def test_tune(serving, env):
 
 
 def test_export(serving, env, store):
-    stack = gallery_stack(peak=3)
-    item = done(env, "export", {"stack": stack, "name": "mine"})
+    toml = gallery_edits(peak=3)
+    item = done(env, "export", {"toml": toml, "name": "mine"})
     xid = item["result"]["export_id"]
     export = store.get(f"PROJECT#{env.pid}", f"EXPORT#{xid}")
     prefix = f"users/{env.uid}/projects/{env.pid}/models/inkling-2-mini/edited/{xid}/"
-    fp = omp_stack.fingerprint(omp_stack.parse(stack), {"gallery:tiny": "gallery:tiny"})
+    fp = omp_edits.fingerprint(omp_edits.parse(toml), {"gallery:tiny": "gallery:tiny"})
     assert export | {"created": 0} == {
         "PK": f"PROJECT#{env.pid}",
         "SK": f"EXPORT#{xid}",
         "name": "mine",
-        "stack": stack,
+        "toml": toml,
         "fp": fp,
         "prefix": prefix,
         "status": "ready",
         "served": False,
         "created": 0,
     }
-    for name in ("manifest.json", "config.json", "delta.safetensors", "stack.toml"):
+    for name in ("manifest.json", "config.json", "delta.safetensors", "edits.toml"):
         assert store.read(prefix + name)
     assert json.loads(store.read(prefix + "manifest.json"))["fingerprint"] == fp
 
 
 def test_cancel(serving, env, store):
-    job_id = env.job("chat", {"messages": MESSAGES, "stack": "", "max_tokens": 1000})
+    job_id = env.job("chat", {"messages": MESSAGES, "toml": "", "max_tokens": 1000})
     env.wait(job_id, until=("running",))
     store.set(f"LEASE#{env.lease_id}", f"JOB#{job_id}", {"cancel": True})
     item = env.wait(job_id, timeout=30)
@@ -183,15 +183,15 @@ def test_cancel(serving, env, store):
 @pytest.mark.parametrize(
     "kind,data,error",
     [
-        ("chat", {"messages": MESSAGES, "stack": "not toml ["}, "invalid TOML"),
+        ("chat", {"messages": MESSAGES, "toml": "not toml ["}, "invalid TOML"),
         (
             "chat",
-            {"messages": MESSAGES, "stack": gallery_stack().replace("gallery:tiny", "pr_x")},
+            {"messages": MESSAGES, "toml": gallery_edits().replace("gallery:tiny", "pr_x")},
             "pr_x not found",
         ),
         (
             "bench",
-            {"tier": "instant", "stack": gallery_stack(layers=[2, 40])},
+            {"tier": "instant", "toml": gallery_edits(layers=[2, 40])},
             "layers must be below 18",
         ),
         ("probe", {"probe_id": "pr_missing"}, "probe pr_missing not found"),
@@ -204,6 +204,6 @@ def test_errors(serving, env, kind, data, error):
 
 def test_unrun_probe(serving, env):
     probe_id = env.probe(POS, NEG)
-    stack = gallery_stack().replace("gallery:tiny", probe_id)
-    item = env.wait(env.job("chat", {"messages": MESSAGES, "stack": stack}))
+    toml = gallery_edits().replace("gallery:tiny", probe_id)
+    item = env.wait(env.job("chat", {"messages": MESSAGES, "toml": toml}))
     assert item["error"] == f"probe {probe_id} has not been run"

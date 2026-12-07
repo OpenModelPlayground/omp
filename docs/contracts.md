@@ -5,7 +5,7 @@ Every part of the project is built against this file. Change it here first.
 ## Layout
 
 ```
-shared/omp_stack/    stack file: parse, validate, dump, fingerprint (stdlib only; used by all Python parts)
+shared/omp_edits/    edits file: parse, validate, dump, fingerprint (stdlib only; used by all Python parts)
 engine/omp_engine/   model edits on transformers (torch); no AWS code
 worker/omp_worker/   GPU process: polls jobs, runs the engine, bills the lease
 api/omp_api/         one Lambda: REST, Stripe webhook, MCP, serve endpoint (stdlib + boto3 only)
@@ -28,7 +28,7 @@ Python 3.12. One virtualenv at `.venv`. `pytest` runs with `shared`, `engine`, `
 
 "Layer" always means a physical decoder layer, `0..L-1`. Looped layers are visited several times per token; anything measured per layer pools its visits by mean.
 
-## Stack file (TOML)
+## Edits file (TOML)
 
 ```toml
 version = 1
@@ -80,23 +80,23 @@ Edits apply to the untouched base weights in a fixed order by type: merge, direc
 ## Engine API
 
 ```python
-import omp_stack
+import omp_edits
 from omp_engine import Model, probe, bench, search, export, chat
 
 m = Model.load("inkling-2-mini", device="cpu", dtype=None)   # dtype None: bf16 on GPU, f32 on CPU
 m.num_layers; m.hidden_size; m.num_experts; m.loop            # loop = (start, end, passes)
 
-stack = omp_stack.parse(toml_text)    # a plain dict: {"version", "model", "edit": [...]}
-m.check(stack)                        # raises omp_stack.StackError if layers, experts or loop values do not fit this model
+doc = omp_edits.parse(toml_text)    # a plain dict: {"version", "model", "edit": [...]}
+m.check(doc)                        # raises omp_edits.EditsError if layers, experts or loop values do not fit this model
 
-m.apply(stack, directions)      # directions: Callable[[probe_ref], Tensor[L, H]]; restores base first
+m.apply(doc, directions)      # directions: Callable[[probe_ref], Tensor[L, H]]; restores base first
 m.reset()                       # back to base weights and base structure
 
 r = probe.run(m, positive: list[str], negative: list[str])
 r.directions                    # Tensor[L, H], unit vectors, positive minus negative
 r.separation                    # list[float] per layer, 0..1 (AUC of the 1-D projections, rescaled)
 r.hist                          # per layer {"lo","hi","pos":[32 bins],"neg":[32 bins]}
-probe.project(m, positive, negative, directions) -> hist per layer under the currently applied stack
+probe.project(m, positive, negative, directions) -> hist per layer under the currently applied edits
 
 bench.instant(m, base: bench.Baseline) -> {"refusal": float, "drift": float}
 bench.quick(m) -> {"accuracy": float}
@@ -105,16 +105,16 @@ bench.custom(m, spec, base) -> dict
 bench.baseline(m) -> bench.Baseline     # computed once on base weights, JSON-serialisable
 
 chat.generate(m, messages, max_tokens=256, on_text=None) -> str
-chat.compare(m, messages, stack, directions, max_tokens=256) ->
+chat.compare(m, messages, doc, directions, max_tokens=256) ->
     {"original": str, "edited": str, "tokens": [{"text": str, "shift": float}]}
 chat.agent(m, messages, max_steps=6, on_step=None) -> list[step]
     # built-in tools only: calculator, clock, count, web_fetch (public http(s) pages as text),
     # code (Python in a WASI sandbox); at most 4 web_fetch and 4 code calls per run
 
-search.tune(m, stack, edit_id, directions, base, method="tpe"|"sweep", trials=64, on_trial=None)
+search.tune(m, doc, edit_id, directions, base, method="tpe"|"sweep", trials=64, on_trial=None)
     -> {"trials": [{"params": {...}, "refusal": float, "drift": float}], "front": [indexes]}
 
-export.write(m, stack, directions, out_dir) -> manifest dict
+export.write(m, doc, directions, out_dir) -> manifest dict
 export.materialize(base_dir, export_dir, out_dir)   # full model folder for transformers
 ```
 
@@ -125,14 +125,14 @@ Prompts go through the model's chat template as a single user turn, ending with 
 | PK | SK | Holds |
 |---|---|---|
 | `USER#{uid}` | `PROFILE` | `name`, `email`, `credits` (int), `idle_timeout_s`, `created` |
-| `USER#{uid}` | `PROJECT#{pid}` | `name`, `model`, `stack` (TOML text), `created`, `updated` |
+| `USER#{uid}` | `PROJECT#{pid}` | `name`, `model`, `toml` (TOML text), `created`, `updated` |
 | `USER#{uid}` | `KEY#{kid}` | `name`, `hash` (SHA-256 of the secret), `created` |
 | `USER#{uid}` | `LEASE` | `lease_id`, `status`, `task_arn`, `created`, `ready_at`, `billed_until`, `last_active`, `ended`, `reason` |
 | `USER#{uid}` | `LEDGER#{iso time}#{id}` | `kind` (`grant`, `purchase`, `usage`), `credits` (signed), `ref` |
 | `PROJECT#{pid}` | `PROBE#{id}` | `name`, `positive`, `negative`, `status`, `fp`, `separation`, `hist` |
 | `PROJECT#{pid}` | `BENCH#{id}` | `name`, `kind` (`refusal`, `choice`), `items` (prompt strings for `refusal`; `{question, choices, answer}` for `choice`, `answer` the index of the right choice) |
 | `PROJECT#{pid}` | `RESULT#{fingerprint}#{tier}` | cached benchmark `result`, `created` |
-| `PROJECT#{pid}` | `EXPORT#{id}` | `name`, `stack`, `fp`, `prefix`, `status`, `served`, `created` |
+| `PROJECT#{pid}` | `EXPORT#{id}` | `name`, `toml`, `fp`, `prefix`, `status`, `served`, `created` |
 | `LEASE#{lease_id}` | `JOB#{job_id}` | `uid`, `pid`, `kind`, `input`, `status`, `progress`, `result`, `error`, `created`, `ttl` |
 | `LEASES` | `COUNT` | `active` (int) |
 | `STRIPE#{event_id}` | `EVENT` | idempotency marker, `ttl` |
@@ -146,7 +146,7 @@ API keys look like `omp_{uid}.{kid}.{secret}`. Lookup is a direct get on `USER#{
 ```
 models/{model}/gallery/{name}.safetensors                    shared gallery directions
 users/{uid}/projects/{pid}/probes/{probe_id}.safetensors     tensor "directions" [L, H]
-users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, config.json, delta.safetensors, stack.toml
+users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, config.json, delta.safetensors, edits.toml
 ```
 
 ## Leases and billing
@@ -168,14 +168,14 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 | kind | input | result |
 |---|---|---|
 | `probe` | `probe_id` | writes directions to S3; updates the probe item; `{separation, hist}` |
-| `humps` | `probe_id`, `stack` | `{hist}` under that stack |
-| `bench` | `tier` (`instant`, `quick`, `full`, `custom`), `stack`, `bench_id?` | the tier's result; also cached as a `RESULT` item |
-| `chat` | `messages`, `stack` (TOML, or `""` for original), `compare?`, `max_tokens?` | `{text}` or the `compare` shape; `progress.text` while running |
-| `agent` | `messages`, `stack`, `max_tokens?` | `{steps}`, each `{type: "text", text}`, `{type: "call", name, args}` or `{type: "result", name, content}`; the last `text` step is the answer (tools: `calculator`, `clock`, `count`, `web_fetch`, `code`); `progress.steps` while running |
-| `tune` | `stack`, `edit_id`, `method`, `trials` | `{trials, front}`; `progress.trials` while running |
-| `export` | `stack`, `name` | writes S3; creates the `EXPORT` item; `{export_id}` |
+| `humps` | `probe_id`, `toml` | `{hist}` under those edits |
+| `bench` | `tier` (`instant`, `quick`, `full`, `custom`), `toml`, `bench_id?` | the tier's result; also cached as a `RESULT` item |
+| `chat` | `messages`, `toml` (TOML, or `""` for original), `compare?`, `max_tokens?` | `{text}` or the `compare` shape; `progress.text` while running |
+| `agent` | `messages`, `toml`, `max_tokens?` | `{steps}`, each `{type: "text", text}`, `{type: "call", name, args}` or `{type: "result", name, content}`; the last `text` step is the answer (tools: `calculator`, `clock`, `count`, `web_fetch`, `code`); `progress.steps` while running |
+| `tune` | `toml`, `edit_id`, `method`, `trials` | `{trials, front}`; `progress.trials` while running |
+| `export` | `toml`, `name` | writes S3; creates the `EXPORT` item; `{export_id}` |
 
-`stack` in a job input is the TOML text, so a job never depends on later edits to the project. The browser never parses TOML: it works with `edits` and lets the API convert.
+`toml` in a job input is the TOML text, so a job never depends on later edits to the project. The browser never parses TOML: it works with `edits` and lets the API convert.
 
 The API adds to a `bench` input `fp` and `result_key` (`RESULT#{fp}#{tier}`, with tier `custom:{bench_id}` for custom); the worker caches the result under `result_key`. A project probe's `fp` is the first 16 hex chars of the SHA-256 of `{"positive", "negative"}` as JSON; a gallery probe's fp is its id (`gallery:refusal`). The gallery is `api/omp_api/gallery.json`. Chat jobs from the serve endpoint carry `export_id`. Cancelling sets a queued job to `error` (`error = "cancelled"`) and sets `cancel = true` on a running one, which the worker should check.
 
@@ -189,7 +189,7 @@ JSON in and out. Lists come wrapped in an object named after the collection (`{p
 | `PATCH /v1/me` | `name`, `idle_timeout_s` |
 | `DELETE /v1/me` | deletes the account and its data |
 | `GET, POST /v1/projects` | list, create (`name`, `model`; `model` defaults to `inkling-2-mini`) |
-| `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `stack` as TOML text, `edits` as the parsed list, `fp`, and `base_fp`, the fingerprint of an empty stack for the model, under which original-model results are cached), update (`name`, and either `stack` or `edits`; returns the full project), delete |
+| `GET, PATCH, DELETE /v1/projects/{pid}` | read (returns `toml` as TOML text, `edits` as the parsed list, `fp`, and `base_fp`, the fingerprint of an empty edits file for the model, under which original-model results are cached), update (`name`, and either `toml` or `edits`; returns the full project), delete |
 | `GET, POST /v1/projects/{pid}/probes` | list, create (`name`, `positive`, `negative`; the lists may be empty, but a probe job needs both non-empty) |
 | `PUT, DELETE /v1/projects/{pid}/probes/{id}` | replace, delete |
 | `GET, POST /v1/projects/{pid}/benches` | list, create (`name`, `kind`, `items`: strings for `refusal`, `{question, choices, answer}` for `choice`) |

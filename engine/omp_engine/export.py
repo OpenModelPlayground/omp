@@ -1,10 +1,10 @@
-"""Exports: the tensors a stack changed, and a full model folder built from them."""
+"""Exports: the tensors the edits changed, and a full model folder built from them."""
 
 import json
 import shutil
 from pathlib import Path
 
-import omp_stack
+import omp_edits
 import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
@@ -27,9 +27,9 @@ def _config(m) -> dict:
     return cfg
 
 
-def write(m, stack: dict, directions, out_dir, probe_fps: dict | None = None) -> dict:
-    """Apply `stack` to `m` and write delta.safetensors, config.json, stack.toml, manifest.json."""
-    m.apply(stack, directions)
+def write(m, doc: dict, directions, out_dir, probe_fps: dict | None = None) -> dict:
+    """Apply `doc` to `m` and write delta.safetensors, config.json, edits.toml, manifest.json."""
+    m.apply(doc, directions)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     current = {}
@@ -44,14 +44,14 @@ def write(m, stack: dict, directions, out_dir, probe_fps: dict | None = None) ->
     entries = [checkpoint.entry(n, t) for n, t in sorted(current.items())]
     checkpoint.write(out / "delta.safetensors", entries, current.__getitem__)
     (out / "config.json").write_text(json.dumps(_config(m), indent=2) + "\n")
-    (out / "stack.toml").write_text(omp_stack.dump(stack))
+    (out / "edits.toml").write_text(omp_edits.dump(doc))
     tensors = [
         {"name": n, "dtype": d, "shape": s, "bytes": current[n].numel() * current[n].element_size()}
         for n, d, s in entries
     ]
     manifest = {
         "model": m.id,
-        "fingerprint": omp_stack.fingerprint(stack, probe_fps),
+        "fingerprint": omp_edits.fingerprint(doc, probe_fps),
         "dtype": str(m.hf.dtype).removeprefix("torch."),
         "tensors": tensors,
         "bytes": sum(t["bytes"] for t in tensors),

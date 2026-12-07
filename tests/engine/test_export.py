@@ -1,15 +1,15 @@
 import json
 
-import omp_stack
+import omp_edits
 import torch
 from omp_engine import Model, export
 from safetensors import safe_open
-from test_edits import LM, PROMPTS, direction, stack
+from test_edits import LM, PROMPTS, direction, doc
 from transformers import AutoTokenizer, Inkling2LoopForConditionalGeneration
 
 
-def full_stack():
-    return stack(
+def full_edits():
+    return doc(
         direction(layers=[2, 9], peak=6, targets=["attn", "mlp"]),
         {"type": "expert", "layers": [1, 1], "experts": [3], "mode": "mute"},
         {"type": "expert", "layers": [4, 4], "experts": [0], "mode": "remove"},
@@ -20,22 +20,22 @@ def full_stack():
 
 
 def test_write_only_changed_tensors(m, tmp_path):
-    s = stack({"type": "expert", "layers": [1, 2], "experts": [3], "mode": "boost"})
+    s = doc({"type": "expert", "layers": [1, 2], "experts": [3], "mode": "boost"})
     manifest = export.write(m, s, None, tmp_path)
     names = [f"{LM}layers.{i}.mlp.gate.e_score_correction_bias" for i in (1, 2)]
     assert [t["name"] for t in manifest["tensors"]] == names
     assert manifest["model"] == "inkling-2-mini"
-    assert manifest["fingerprint"] == omp_stack.fingerprint(s)
+    assert manifest["fingerprint"] == omp_edits.fingerprint(s)
     assert manifest["bytes"] == 2 * 16 * 4
     assert json.loads((tmp_path / "manifest.json").read_text()) == manifest
-    assert omp_stack.parse((tmp_path / "stack.toml").read_text()) == s
+    assert omp_edits.parse((tmp_path / "edits.toml").read_text()) == s
     with safe_open(tmp_path / "delta.safetensors", "pt") as f:
         assert sorted(f.keys()) == names
         assert torch.equal(f.get_tensor(names[0]), m.tensors[names[0]])
 
 
 def test_round_trip(m, directions, tmp_path):
-    s = full_stack()
+    s = full_edits()
     manifest = export.write(m, s, lambda ref: directions, tmp_path / "x")
     edited = m.first_token_logits(PROMPTS)
     with safe_open(tmp_path / "x" / "delta.safetensors", "pt") as f:

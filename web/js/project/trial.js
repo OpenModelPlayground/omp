@@ -15,7 +15,7 @@ export function mountTrial(el, ctx) {
   let messages = [];
   let job = null;
   let exports = [];
-  let target = 'stack';
+  let target = 'edited';
 
   const log = h('div.tr-log', { role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   const scroller = h('div.tr-scroll', h('div.tr-col', log));
@@ -57,13 +57,13 @@ export function mountTrial(el, ctx) {
 
   async function loadModels() {
     try { exports = listOf(await api.listExports(pid), 'exports'); } catch { exports = []; }
-    if (!options().some((o) => o.v === target)) target = 'stack';
+    if (!options().some((o) => o.v === target)) target = 'edited';
     pickLabel.textContent = options().find((o) => o.v === target)?.l || 'Edited';
   }
 
   function options() {
     const ready = exports.filter((x) => !x.status || x.status === 'ready' || x.status === 'done');
-    return [{ v: 'stack', l: 'Edited' }, { v: 'original', l: 'Original' }, ...ready.map((x) => ({ v: 'x:' + x.id, l: x.name || x.id }))];
+    return [{ v: 'edited', l: 'Edited' }, { v: 'original', l: 'Original' }, ...ready.map((x) => ({ v: 'x:' + x.id, l: x.name || x.id }))];
   }
 
   function openPicker() {
@@ -74,11 +74,11 @@ export function mountTrial(el, ctx) {
     })));
   }
 
-  async function stackFor(v) {
+  async function editsFor(v) {
     if (v === 'original') return '';
-    if (v === 'stack') return store.flush();
+    if (v === 'edited') return store.flush();
     const x = exports.find((e) => 'x:' + e.id === v);
-    return x?.stack ?? '';
+    return x?.toml ?? '';
   }
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
@@ -162,10 +162,10 @@ export function mountTrial(el, ctx) {
     job = { cancel() { this.cancelled = true; } };
     running(true);
     try {
-      const stack = await stackFor(target);
+      const toml = await editsFor(target);
       const kind = mode === 'agent' ? 'agent' : 'chat';
       if (job.cancelled) throw Object.assign(new Error('Cancelled'), { cancelled: true });
-      job = await ctx.jobs.start(kind, kind === 'chat' ? { messages, stack, max_tokens: 512 } : { messages, stack }, {
+      job = await ctx.jobs.start(kind, kind === 'chat' ? { messages, toml, max_tokens: 512 } : { messages, toml }, {
         onProgress: (s) => {
           const p = s.progress || {};
           const stick = nearBottom();

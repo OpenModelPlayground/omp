@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import omp_stack
+import omp_edits
 
 from . import auth, db, jobs, leases, stripe
 from .schema import ID, NAME, check, obj, strings
@@ -133,9 +133,9 @@ def list_projects(user):
 
 def project_view(item):
     pid = item["SK"].removeprefix("PROJECT#")
-    doc, fp = jobs.stack_info(pid, item["model"], item["stack"], strict=False)
-    out = {k: item[k] for k in ("name", "model", "stack", "created", "updated")}
-    base_fp = omp_stack.fingerprint(omp_stack.parse(omp_stack.empty(item["model"])))
+    doc, fp = jobs.edits_info(pid, item["model"], item["toml"], strict=False)
+    out = {k: item[k] for k in ("name", "model", "toml", "created", "updated")}
+    base_fp = omp_edits.fingerprint(omp_edits.parse(omp_edits.empty(item["model"])))
     return {"id": pid} | out | {"edits": doc["edit"], "fp": fp, "base_fp": base_fp}
 
 
@@ -144,7 +144,7 @@ def create_project(user, name, model="inkling-2-mini"):
         raise ApiError(400, "too many projects")
     pid, t = new_id("p_"), now()
     item = {"PK": f"USER#{user['uid']}", "SK": f"PROJECT#{pid}", "name": name, "model": model}
-    item |= {"stack": omp_stack.empty(model), "created": t, "updated": t}
+    item |= {"toml": omp_edits.empty(model), "created": t, "updated": t}
     db.put(item)
     return project_view(item)
 
@@ -153,21 +153,21 @@ def get_project(user, pid):
     return project_view(project_item(user, pid))
 
 
-def update_project(user, pid, name=None, stack=None, edits=None):
+def update_project(user, pid, name=None, toml=None, edits=None):
     item = project_item(user, pid)
-    if stack is not None and edits is not None:
-        raise ApiError(400, "send either stack or edits")
+    if toml is not None and edits is not None:
+        raise ApiError(400, "send either toml or edits")
     fields = {"updated": now()}
     if name is not None:
         fields["name"] = name
     if edits is not None:
         try:
-            stack = omp_stack.dump({"version": 1, "model": item["model"], "edit": edits})
-        except omp_stack.StackError as err:
+            toml = omp_edits.dump({"version": 1, "model": item["model"], "edit": edits})
+        except omp_edits.EditsError as err:
             raise ApiError(400, f"edits: {err}") from None
-    if stack is not None:
-        doc, _ = jobs.stack_info(pid, item["model"], stack)
-        fields["stack"] = omp_stack.dump(doc)
+    if toml is not None:
+        doc, _ = jobs.edits_info(pid, item["model"], toml)
+        fields["toml"] = omp_edits.dump(doc)
     db.set_fields(item["PK"], item["SK"], fields)
     return get_project(user, pid)
 
@@ -447,7 +447,7 @@ BENCH = obj(
     },
     ["name", "kind", "items"],
 )
-EDITS = {"type": "array", "maxItems": omp_stack.MAX_EDITS, "items": {"type": "object"}}
+EDITS = {"type": "array", "maxItems": omp_edits.MAX_EDITS, "items": {"type": "object"}}
 JOB_INPUT = {"type": "object", "additionalProperties": True}
 JOB_INPUT["description"] = "Fields depend on kind: " + "; ".join(
     f"{k}: {', '.join(s['properties'])}" for k, s in jobs.INPUTS.items()
@@ -471,7 +471,7 @@ OPS = [
         "/v1/projects",
         create_project,
         obj(
-            {"name": NAME, "model": {"type": "string", "enum": list(omp_stack.MODELS)}},
+            {"name": NAME, "model": {"type": "string", "enum": list(omp_edits.MODELS)}},
             ["name"],
         ),
         "Create a project with no edits (model defaults to inkling-2-mini).",
@@ -483,15 +483,15 @@ OPS = [
         "/v1/projects/{pid}",
         get_project,
         obj(),
-        "Read a project: its edits as TOML text (stack) and as a list (edits), and their fingerprint.",
+        "Read a project: its edits as TOML text (toml) and as a list (edits), and their fingerprint.",
     ),
     Op(
         "update_project",
         "PATCH",
         "/v1/projects/{pid}",
         update_project,
-        obj({"name": NAME, "stack": jobs.STACK, "edits": EDITS}),
-        "Rename a project or replace its edits, as TOML text (stack) or as a list (edits).",
+        obj({"name": NAME, "toml": jobs.TOML, "edits": EDITS}),
+        "Rename a project or replace its edits, as TOML text (toml) or as a list (edits).",
     ),
     Op(
         "delete_project",

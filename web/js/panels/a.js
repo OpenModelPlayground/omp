@@ -232,7 +232,7 @@ export function mount(el, ctx) {
       x += w + 12;
     }
 
-    // Lanes: one per switched-on edit that acts on a layer range, in stack order.
+    // Lanes: one per switched-on edit that acts on a layer range, in list order.
     const marks = st.edits.filter((e) => (['direction', 'expert'].includes(e.type) && e.on) || e.id === selId)
       .filter((e) => ['direction', 'expert', 'merge'].includes(e.type));
     let xLane = null, laneW = 0;
