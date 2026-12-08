@@ -1,0 +1,108 @@
+name: ci
+
+on:
+  push:
+    # main is tested by deploy.yml, which calls this workflow before deploying.
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv venv .venv && uv pip install ruff
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/ruff format --check .
+
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - run: terraform fmt -check -recursive infra
+      - run: terraform init -backend=false -input=false
+        working-directory: infra/env/dev
+      - run: terraform validate
+        working-directory: infra/env/dev
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Python dependencies (CPU torch)
+        run: |
+          uv venv .venv
+          uv pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.15"
+          uv pip install -r pyproject.toml --extra engine --extra worker --extra dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      # Install steps from https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html
+      - name: Install AWS Emulator
+        run: |
+          base=https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest
+          curl -fsSLO "$base/aws-emulator_amd64.deb"
+          curl -fsSLO "$base/aws-emulator_amd64.deb.sig"
+          curl -fsSLo aws-publishing.asc https://downloads.aws.com/keys/gpg/current.asc
+          gpg --import aws-publishing.asc
+          gpg --with-colons --fingerprint ssm-publishing@amazon.com \
+            | grep -q '^fpr:::::::::98BCF336A3BE53B734E967C52E5BF49BD940F624:$'
+          gpg --verify aws-emulator_amd64.deb.sig aws-emulator_amd64.deb
+          sudo apt-get install -y ./aws-emulator_amd64.deb
+          rm aws-emulator_amd64.deb aws-emulator_amd64.deb.sig aws-publishing.asc
+          aws-emulator -v
+
+      - uses: actions/cache@v6
+        with:
+          path: .dev/tiny-inkling
+          key: tiny-inkling2-mini-v1
+
+      - name: Download tiny Inkling checkpoint
+        run: |
+          python -c "from huggingface_hub import snapshot_download; \
+            snapshot_download('hf-internal-testing/tiny-inkling2-mini', local_dir='.dev/tiny-inkling')"
+
+      - name: Download CPython WASI build for the code tool
+        run: scripts/fetch_python_wasm.sh
+
+      - name: Run tests
+        # Real credentials are never present in this job; tests that use AWS go to the emulator.
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: pytest tests/shared tests/engine tests/worker tests/api
+
+      - name: Check for end-to-end tests
+        id: e2e
+        run: |
+          if [ -d tests/e2e ] && [ -n "$(find tests/e2e -name 'test_*.py' -print -quit)" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Playwright
+        if: steps.e2e.outputs.present == 'true'
+        run: |
+          uv pip install pytest-playwright
+          playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        if: steps.e2e.outputs.present == 'true'
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: pytest tests/e2e

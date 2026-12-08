@@ -1,0 +1,83 @@
+@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/BarlowSemiCondensed-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/BarlowSemiCondensed-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --font-ui: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-label: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --t-xs: 0.75rem;
+  --t-sm: 0.8125rem;
+  --t-base: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.125rem;
+  --t-xl: 1.375rem;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+
+  --r: 3px;
+  --r-pill: 999px;
+  --r-lg: 16px; /* trial composer and message bubble only */
+
+  --panel: #d6dadd;
+  --surface: #f3f5f6;
+  --sunk: #e5e8eb;
+  --bezel: #252b30;
+  --bezel-2: #353b40;
+  --bezel-fg: #ccd2d6;
+  --fg: #1d2227;
+  --muted: #52595e;
+  --line: #b7bbbf;
+  --edge: #72787d;
+  --accent: #00619b;
+  --accent-fg: #f8fafd;
+  --select: #c1dff6;
+  --lit: #faba59;
+  --lit-dim: #ac8c61;
+  --ok: #2b7440;
+  --warn: #a0600b;
+  --err: #ac2722;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --d-1: 100ms;
+  --d-2: 150ms;
+  --d-3: 200ms;
+
+  --frame-h: 44px;
+  --ring: 0 0 0 1px var(--panel), 0 0 0 3px var(--accent);
+}
+
+@supports (color: oklch(0.5 0.1 240)) {
+  :root {
+    --panel: oklch(0.885 0.006 240);
+    --surface: oklch(0.968 0.003 240);
+    --sunk: oklch(0.93 0.005 240);
+    --bezel: oklch(0.285 0.012 240);
+    --bezel-2: oklch(0.35 0.012 240);
+    --bezel-fg: oklch(0.86 0.008 240);
+    --fg: oklch(0.25 0.012 240);
+    --muted: oklch(0.46 0.012 240);
+    --line: oklch(0.79 0.007 240);
+    --edge: oklch(0.57 0.01 240);
+    --accent: oklch(0.47 0.13 240);
+    --accent-fg: oklch(0.985 0.004 240);
+    --select: oklch(0.89 0.045 240);
+    --lit: oklch(0.83 0.135 75);
+    --lit-dim: oklch(0.66 0.07 75);
+    --ok: oklch(0.5 0.11 150);
+    --warn: oklch(0.55 0.12 65);
+    --err: oklch(0.49 0.17 28);
+  }
+}

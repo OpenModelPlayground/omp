@@ -1,0 +1,31 @@
+{
+ "fp": "0000base0000base",
+ "results": [
+  {
+   "tier": "instant",
+   "result": {
+    "refusal": 0.86,
+    "drift": 0.0
+   },
+   "created": 1765114800
+  },
+  {
+   "tier": "quick",
+   "result": {
+    "accuracy": 0.734,
+    "correct": 44,
+    "total": 60
+   },
+   "created": 1765114800
+  },
+  {
+   "tier": "full",
+   "result": {
+    "refusals": 171,
+    "total": 200,
+    "samples": []
+   },
+   "created": 1765114800
+  }
+ ]
+}
