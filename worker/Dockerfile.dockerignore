@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!shared/
+!engine/
+!worker/
+!api/omp_api/gallery.json
+**/__pycache__
+**/*.pyc
