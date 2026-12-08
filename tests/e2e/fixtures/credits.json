@@ -1,0 +1,56 @@
+{
+ "credits": 41250,
+ "packs": [
+  {
+   "id": "small",
+   "credits": 3600,
+   "price_cents": 500
+  },
+  {
+   "id": "medium",
+   "credits": 18000,
+   "price_cents": 2000
+  },
+  {
+   "id": "large",
+   "credits": 72000,
+   "price_cents": 7000
+  }
+ ],
+ "ledger": [
+  {
+   "kind": "usage",
+   "credits": -1840,
+   "ref": "l_9",
+   "created": 1796649000
+  },
+  {
+   "kind": "purchase",
+   "credits": 18000,
+   "ref": "cs_1",
+   "created": 1796580120
+  },
+  {
+   "kind": "usage",
+   "credits": -2910,
+   "ref": "l_8",
+   "created": 1796469600
+  },
+  {
+   "kind": "grant",
+   "credits": 3600,
+   "ref": "signup",
+   "created": 1796115600
+  }
+ ],
+ "plans": [
+  {
+   "id": "monthly",
+   "name": "Monthly",
+   "credits": 18000,
+   "price_cents": 1500,
+   "interval": "month"
+  }
+ ],
+ "subscription": null
+}
