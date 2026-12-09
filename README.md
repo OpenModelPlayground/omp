@@ -40,7 +40,7 @@ More detail is in [docs/plan.md](docs/plan.md), [docs/contracts.md](docs/contrac
 
 ### Application
 
-Open Model Playground (OMP) is a web-hosted SaaS neural tuning IDE for Inkling 2 Mini. OMP automatically allocates GPU credit-hours to enable users to run model edits and experiments without expensive local compute or renting GPUs.
+Open Model Playground (OMP) is a web-hosted SaaS neural tuning IDE for Inkling 2 Mini. OMP automatically allocates compute credit-hours to enable users to run model edits and experiments without expensive local compute or renting GPUs.
 
 Our tool allows complete beginners to apply edits in order to experiment with behavior and performance of Inkling 2 Mini. Our main demo is abliteration: the process of removing the refusal direction from the model - effectively uncensoring the model. It is a good showcase of how easily bad actors can develop dangerous and powerful AI models.
 
@@ -50,7 +50,7 @@ A probe takes two sets of prompts, for example harmful and harmless requests, an
 
 #### Four Different Types of Edits
 
-- Directional edits allow you to remove, strengthen, or linking two different directions together
+- Directional edits allow you to remove, strengthen, or link two different directions together
 - Expert edits boost, mute or remove individual experts, the small specialist networks inside each layer
 - Structure edits shorten the model's internal loop or lower how many experts each token uses
 - Merge edits blend Inkling's weights with Caveling's, overall or separately for attention and experts

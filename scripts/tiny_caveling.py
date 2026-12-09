@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def build(src: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for f in src.iterdir():
-        if f.suffix != ".safetensors":
+        if f.is_dir():
+            shutil.copytree(f, out / f.name, dirs_exist_ok=True)
+        elif f.suffix != ".safetensors":
             shutil.copyfile(f, out / f.name)
     tensors = load_file(src / "model.safetensors")
     g = torch.Generator().manual_seed(1)
