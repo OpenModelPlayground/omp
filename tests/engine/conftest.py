@@ -16,7 +16,9 @@ def other_dir(tmp_path_factory) -> Path:
     """A second tiny model: the first with some attention, expert and router tensors changed."""
     out = tmp_path_factory.mktemp("caveling")
     for f in TINY.iterdir():
-        if f.suffix != ".safetensors":
+        if f.is_dir():
+            shutil.copytree(f, out / f.name, dirs_exist_ok=True)
+        elif f.suffix != ".safetensors":
             shutil.copyfile(f, out / f.name)
     tensors = load_file(TINY / "model.safetensors")
     g = torch.Generator().manual_seed(1)

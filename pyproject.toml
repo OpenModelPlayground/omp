@@ -26,6 +26,7 @@ pythonpath = ["shared", "engine", "worker", "api"]
 testpaths = ["tests"]
 
 [tool.ruff]
+extend-exclude = [".claude"]
 line-length = 100
 target-version = "py312"
 

@@ -34,6 +34,8 @@ jobs:
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
       - run: terraform fmt -check -recursive infra
+      # The Lambda resource reads build/api.zip when the configuration is validated.
+      - run: bash scripts/build_lambda.sh
       - run: terraform init -backend=false -input=false
         working-directory: infra/env/dev
       - run: terraform validate
