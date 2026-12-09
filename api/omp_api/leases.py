@@ -126,7 +126,7 @@ def acquire(uid):
             return launch(uid, lease)
         pool_full = codes[0] == "ConditionalCheckFailed" and codes[1] != "ConditionalCheckFailed"
         if pool_full and not reap_dead():
-            raise ApiError(429, "all GPUs are busy, try again later", {"Retry-After": "60"})
+            raise ApiError(429, "all workers are busy, try again later", {"Retry-After": "60"})
     raise ApiError(503, "busy, try again", {"Retry-After": "2"})
 
 
