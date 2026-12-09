@@ -17,11 +17,12 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-        }
-        # Any branch, tag, pull request or environment of this repository (AWS refuses a
-        # subject pattern that starts with a wildcard). Tighten to refs/heads/main later.
-        StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:*"
+          # Only the main branch. GitHub sends the subject either by name or, as this
+          # organisation does, with the owner and repository ids after `@`.
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repository}:ref:refs/heads/main",
+            "repo:${var.github_repository_ids}:ref:refs/heads/main",
+          ]
         }
       }
     }]

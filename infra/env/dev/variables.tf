@@ -10,6 +10,12 @@ variable "github_repository" {
   default     = "OpenModelPlayground/omp"
 }
 
+variable "github_repository_ids" {
+  description = "The same repository as owner@id/name@id, the form GitHub uses in the OIDC subject when ids are on."
+  type        = string
+  default     = "OpenModelPlayground@352630085/omp@1446178482"
+}
+
 variable "worker_gpu" {
   description = "Run workers on a GPU. False runs the model on the CPU, which needs no GPU quota and is much slower."
   type        = bool
