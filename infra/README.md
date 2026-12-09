@@ -43,11 +43,11 @@ Caveat: the state bucket is the one thing Terraform cannot create for itself. If
 | `aws_region` | `us-east-1` | Where everything runs |
 | `github_repository` | `OpenModelPlayground/omp` | The repository whose `main` branch may deploy |
 | `worker_gpu` | `false` | `true` runs workers on a GPU; `false` runs the model on the CPU |
-| `worker_instance_type` | `r7i.8xlarge` | The EC2 machine type for workers |
+| `worker_instance_type` | `m7i.16xlarge` | The EC2 machine type for workers |
 
 Workers run on the CPU by default, because a GPU needs a quota increase from AWS that the account does not have yet. Resource names still say `gpu`.
 
-- On CPU the model is loaded as 32-bit numbers and takes about 106 GB of memory, so the default machine has 256 GB and 32 vCPUs. `max_leases` is 1 so that one machine fits a 32 vCPU quota for standard instances. Check that quota (Service Quotas, "Running On-Demand Standard instances") before the first experiment.
+- On CPU the model is loaded as 32-bit numbers and takes about 106 GB of memory, so the default machine has 256 GB and 64 vCPUs. `max_leases` is 1 so that one machine fits a 64 vCPU quota for standard instances. Check that quota (Service Quotas, "Running On-Demand Standard instances") before the first experiment.
 - CPU is far slower. Probes and the Instant benchmark are a handful of forward passes and should take minutes. Chat streams slowly. The Full benchmark and Tune run hundreds of generations and may take hours; nothing has been timed on the real model.
 - For a GPU later: set `worker_gpu = true` and a type whose single GPU has at least 53 GB, and raise `max_leases` in `main.tf`.
 
@@ -80,7 +80,7 @@ Everything else that used to be a variable is now a fixed value in the code (see
 - **`aws_lambda_function.api`** (Lambda): the whole API in one function, built from `build/api.zip`. A Lambda costs nothing while nobody calls it, which suits a project with few users. 512 MB and a 30 second limit; it never touches the model, so it needs no more. The `environment` block tells the code the names of the table, bucket, pool, secret and cluster.
   - Caveat: `build/api.zip` must exist before `terraform plan` (run `scripts/build_lambda.sh`).
   - Caveat: Lambda creates its own log group and keeps logs for ever. Set a retention in the console if cost matters.
-  - Caveat: sign-up credits (600) and credits per second (1) are defaults in the Python code now, not Terraform settings.
+  - Caveat: sign-up credits (600) and credits per second (2 on CPU, 3 on GPU) are defaults in the Python code now, not Terraform settings.
 - **`aws_apigatewayv2_api.main`** (API Gateway): gives the Lambda a public HTTPS address. The HTTP API kind is the cheaper and simpler of the two that API Gateway offers.
 - **`aws_apigatewayv2_integration.api`**: says "send requests to the Lambda".
 - **`aws_apigatewayv2_authorizer.cognito`**: checks the Cognito token on a request before the Lambda runs. The Lambda checks it again itself, so this is a second layer.
@@ -165,7 +165,7 @@ The deploy workflow reads `api_url`, `region`, `user_pool_client_id` and `cognit
 
 In AWS:
 
-1. An account, and quota for one worker machine: 32 vCPUs of "Running On-Demand Standard instances" on CPU, or the G or P quota for your type on GPU.
+1. An account, and quota for one worker machine: 64 vCPUs of "Running On-Demand Standard instances" on CPU, or the G or P quota for your type on GPU.
 2. A state bucket, created once:
 
    ```sh
@@ -211,15 +211,15 @@ Then set the GitHub variables and push to `main`. The workflow runs the tests, b
 
 ## Pricing and margin
 
-A worker second costs the user 1 credit on CPU and 3 credits on GPU. The rates are in `api/omp_api/leases.py` (`RATES`) and the packs and the plan in `api/omp_api/stripe.py`. Settings shows users the price of an hour on each device.
+A worker second costs the user 2 credits on CPU and 3 credits on GPU. The rates are in `api/omp_api/leases.py` (`RATES`) and the packs and the plan in `api/omp_api/stripe.py`. Settings shows users the price of an hour on each device.
 
-| | CPU (`r7i.8xlarge`) | GPU (`p5.4xlarge`) |
+| | CPU (`m7i.16xlarge`) | GPU (`p5.4xlarge`) |
 |---|---|---|
-| AWS price per hour, on demand, us-east-1, with the disk | about $2.14 | about $6.91 |
-| Cost per billed hour, allowing 40% for time AWS bills and the user is not (boot, model load, the 15 minute tail) | about $3.00 | about $9.67 |
-| Credits per hour | 3,600 | 10,800 |
-| Cheapest way to buy (the plan, $17 for 18,000), after Stripe's fee | $3.24 | $9.73 |
-| Dearest way to buy (the small pack, $5 for 3,600), after Stripe's fee | $4.56 | $13.67 |
+| AWS price per hour, on demand, us-east-1, with the disk | about $3.25 | about $6.91 |
+| Cost per billed hour, allowing 40% for time AWS bills and the user is not (boot, model load, the 15 minute tail) | about $4.55 | about $9.67 |
+| Credits per hour | 7,200 | 10,800 |
+| Cheapest way to buy (the plan, $17 for 18,000), after Stripe's fee | $6.48 | $9.73 |
+| Dearest way to buy (the small pack, $5 for 3,600), after Stripe's fee | $9.11 | $13.67 |
 
 So every purchase option earns a little over cost on both devices, least on the plan and most on the small pack.
 

@@ -144,8 +144,8 @@ def test_plan_checkout_and_validation(emu, user):
     assert credits["subscription"] is None
     assert (credits["device"], credits["credits_per_second"]) == ("cpu", 1)
     assert credits["rates"] == [
-        {"device": "cpu", "credits_per_second": 1}
-        | {"cents_per_hour_min": 340, "cents_per_hour_max": 500},
+        {"device": "cpu", "credits_per_second": 2}
+        | {"cents_per_hour_min": 680, "cents_per_hour_max": 1000},
         {"device": "gpu", "credits_per_second": 3}
         | {"cents_per_hour_min": 1020, "cents_per_hour_max": 1500},
     ]

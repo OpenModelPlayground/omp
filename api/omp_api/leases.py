@@ -13,7 +13,7 @@ DEAD_AFTER = 120
 STARTING_GRACE = 900
 COUNT = ("LEASES", "COUNT")
 # Credits per second by worker device; prices are set so both earn a little over AWS cost.
-RATES = {"cpu": 1, "gpu": 3}
+RATES = {"cpu": 2, "gpu": 3}
 
 
 def device():

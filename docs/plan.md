@@ -41,7 +41,7 @@ A project holds a list of **edits** applied to the untouched original weights. E
 
 ## Compute and billing
 
-The first experiment takes a lease and starts a worker that holds the model. Workers run on a CPU machine by default; a GPU machine is one Terraform switch away. The user pays one credit per second on CPU and three on GPU, from the moment the model is loaded until the lease ends. Settings shows what an hour costs on each. The worker shuts itself down when idle, when credits run out, or when the user stops it. At most one lease runs at once on the default setup.
+The first experiment takes a lease and starts a worker that holds the model. Workers run on a CPU machine by default; a GPU machine is one Terraform switch away. The user pays two credits per second on CPU and three on GPU, from the moment the model is loaded until the lease ends. Settings shows what an hour costs on each. The worker shuts itself down when idle, when credits run out, or when the user stops it. At most one lease runs at once on the default setup.
 
 ## AWS
 

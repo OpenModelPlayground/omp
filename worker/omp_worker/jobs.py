@@ -1,6 +1,7 @@
 """Job handlers. Each takes a Context and the job's input and returns the job's result."""
 
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -142,6 +143,22 @@ class Context:
             self.w.applied = BASE
         return self.w.baselines[model]
 
+    def tune_baseline(self):
+        """The baseline a tune scores against: the first `OMP_TUNE_PROMPTS` prompts of each set
+        (16 on CPU, all on GPU), since a tune repeats the measurement once per trial."""
+        from omp_engine import bench
+
+        default = 0 if str(self.m.device).startswith("cuda") else 16
+        n = int(os.environ.get("OMP_TUNE_PROMPTS") or default)
+        if not n:
+            return self.baseline()
+        key = f"{self.m.id}:tune:{n}"
+        if key not in self.w.baselines:
+            sets = bench.prompts("refusal")[:n], bench.prompts("harmless")[:n]
+            self.w.baselines[key] = bench.baseline(self.m, *sets)
+            self.w.applied = BASE
+        return self.w.baselines[key]
+
 
 # Handlers
 
@@ -272,7 +289,7 @@ def tune(ctx: Context, data: dict) -> dict:
     from omp_engine import search
 
     doc, directions, fp, _ = ctx.prepare(data["toml"])
-    base = ctx.baseline()
+    base = ctx.tune_baseline()
     edit = next((e for e in doc["edit"] if e["id"] == data["edit_id"]), None)
     if not edit or edit["type"] != "direction":
         raise JobError("edit_id: not a direction edit in the toml")
@@ -288,6 +305,7 @@ def tune(ctx: Context, data: dict) -> dict:
         on_trial=lambda trials: ctx.progress({"trials": trials}),
         should_stop=ctx.should_stop,
     )
+    ctx.progress({"trials": r["trials"]}, force=True)
     ctx.w.applied = fp
     return r
 

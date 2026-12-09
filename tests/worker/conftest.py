@@ -49,6 +49,7 @@ ENV = {
     "OMP_TABLE": TABLE,
     "OMP_BUCKET": BUCKET,
     "OMP_DEVICE": "cpu",
+    "OMP_CREDITS_PER_SECOND": "1",
     "OMP_MODEL_INKLING_2_MINI": str(TINY),
     "OMP_GALLERY_FILE": str(DATA / "gallery.json"),
     "OMP_REFUSAL_PROMPTS": str(DATA / "refusal.json"),

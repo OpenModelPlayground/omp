@@ -25,5 +25,5 @@ variable "worker_gpu" {
 variable "worker_instance_type" {
   description = "EC2 instance type for workers. On CPU the model takes about 106 GB of memory; on GPU about 53 GB on one GPU."
   type        = string
-  default     = "r7i.8xlarge"
+  default     = "m7i.16xlarge"
 }

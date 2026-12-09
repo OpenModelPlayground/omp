@@ -105,14 +105,22 @@ def direction(m, edit: dict, directions) -> None:
         if "attn" in targets:
             # [hidden, heads * head_dim]: the output is W x
             W = m.touch(f"{LM}layers.{layer}.self_attn.o_proj.linear.weight")
-            Wf = W.float()
-            W.copy_(Wf + torch.outer(a, v @ Wf))
+            _rank_one(W, a, v)
         if "mlp" in targets:
             # [experts, hidden, intermediate]: expert e outputs W[e] x
             W = m.touch(f"{LM}layers.{layer}.mlp.experts.down_proj")
-            for e in range(W.shape[0]):
-                We = W[e].float()
-                W[e].copy_(We + torch.outer(a, v @ We))
+            _rank_one(W, a, v)
+
+
+def _rank_one(W: Tensor, a: Tensor, v: Tensor) -> None:
+    """W <- W + a (v^T W) in place, for [hidden, n] or [experts, hidden, n]. Float32 weights are
+    updated without a copy; others go through float32 one matrix at a time."""
+    if W.dtype == torch.float32:
+        W.add_(a.unsqueeze(-1) * (v @ W).unsqueeze(-2))
+        return
+    for We in W if W.dim() == 3 else [W]:
+        Wf = We.float()
+        We.copy_(Wf + torch.outer(a, v @ Wf))
 
 
 def expert(m, edit: dict) -> None:
