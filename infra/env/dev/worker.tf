@@ -75,14 +75,14 @@ resource "aws_security_group" "worker" {
 
 resource "aws_launch_template" "gpu" {
   name          = "${local.name}-gpu"
-  image_id      = "resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2023/gpu/recommended/image_id"
-  instance_type = var.gpu_instance_type
+  image_id      = "resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2023/${var.worker_gpu ? "gpu/" : ""}recommended/image_id"
+  instance_type = var.worker_instance_type
 
   user_data = base64encode(<<-EOT
     #!/bin/bash
     cat >> /etc/ecs/ecs.config <<EOF
     ECS_CLUSTER=${aws_ecs_cluster.main.name}
-    ECS_ENABLE_GPU_SUPPORT=true
+    ECS_ENABLE_GPU_SUPPORT=${var.worker_gpu}
     EOF
   EOT
   )
@@ -236,17 +236,17 @@ resource "aws_ecs_task_definition" "worker" {
     name              = "worker"
     image             = "${aws_ecr_repository.worker.repository_url}:latest"
     essential         = true
-    memoryReservation = 8192
+    memoryReservation = var.worker_gpu ? 8192 : 120000
     stopTimeout       = 120
 
-    resourceRequirements = [{ type = "GPU", value = "1" }]
+    resourceRequirements = var.worker_gpu ? [{ type = "GPU", value = "1" }] : []
 
     environment = [
       { name = "AWS_DEFAULT_REGION", value = local.region },
       { name = "OMP_TABLE", value = aws_dynamodb_table.main.name },
       { name = "OMP_BUCKET", value = aws_s3_bucket.data.id },
       { name = "OMP_SECRETS_ID", value = aws_secretsmanager_secret.app.arn },
-      { name = "OMP_DEVICE", value = "cuda" },
+      { name = "OMP_DEVICE", value = var.worker_gpu ? "cuda" : "cpu" },
       { name = "OMP_MAX_LEASES", value = tostring(local.max_leases) },
     ]
 

@@ -6,7 +6,7 @@ locals {
   name       = "omp-dev"
   account_id = data.aws_caller_identity.current.account_id
   region     = data.aws_region.current.region
-  max_leases = 2
+  max_leases = 1
   web_url    = "https://${aws_amplify_branch.main.branch_name}.${aws_amplify_app.web.default_domain}"
 }
 

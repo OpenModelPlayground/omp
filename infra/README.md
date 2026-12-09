@@ -42,9 +42,14 @@ Caveat: the state bucket is the one thing Terraform cannot create for itself. If
 |---|---|---|
 | `aws_region` | `us-east-1` | Where everything runs |
 | `github_repository` | `OpenModelPlayground/omp` | The repository whose `main` branch may deploy |
-| `gpu_instance_type` | none, you must set it | The EC2 machine type for workers |
+| `worker_gpu` | `false` | `true` runs workers on a GPU; `false` runs the model on the CPU |
+| `worker_instance_type` | `r7i.8xlarge` | The EC2 machine type for workers |
 
-Caveat: the unpacked model needs about 53 GB of memory on one GPU. Pick a type with one GPU that large, and check that the region offers it and that your account has quota for it.
+Workers run on the CPU by default, because a GPU needs a quota increase from AWS that the account does not have yet. Resource names still say `gpu`.
+
+- On CPU the model is loaded as 32-bit numbers and takes about 106 GB of memory, so the default machine has 256 GB and 32 vCPUs. `max_leases` is 1 so that one machine fits a 32 vCPU quota for standard instances. Check that quota (Service Quotas, "Running On-Demand Standard instances") before the first experiment.
+- CPU is far slower. Probes and the Instant benchmark are a handful of forward passes and should take minutes. Chat streams slowly. The Full benchmark and Tune run hundreds of generations and may take hours; nothing has been timed on the real model.
+- For a GPU later: set `worker_gpu = true` and a type whose single GPU has at least 53 GB, and raise `max_leases` in `main.tf`.
 
 Everything else that used to be a variable is now a fixed value in the code (see "What was removed").
 
@@ -160,7 +165,7 @@ The deploy workflow reads `api_url`, `region`, `user_pool_client_id` and `cognit
 
 In AWS:
 
-1. An account, and quota for two GPU machines of your chosen type (Service Quotas, "Running On-Demand G and VT instances" or "Running On-Demand P instances", counted in vCPUs).
+1. An account, and quota for one worker machine: 32 vCPUs of "Running On-Demand Standard instances" on CPU, or the G or P quota for your type on GPU.
 2. A state bucket, created once:
 
    ```sh
@@ -185,7 +190,6 @@ In GitHub, these repository variables (no secrets are needed):
 |---|---|
 | `AWS_DEPLOY_ROLE_ARN` | Terraform output `deploy_role_arn` |
 | `AWS_REGION` | Same as `aws_region` |
-| `GPU_INSTANCE_TYPE` | Same as `gpu_instance_type` |
 | `TF_STATE_BUCKET` | The state bucket |
 
 ## How to deploy
@@ -199,7 +203,7 @@ terraform init \
   -backend-config="bucket=<state-bucket>" \
   -backend-config="key=omp/dev/terraform.tfstate" \
   -backend-config="region=us-east-1"
-terraform apply -var gpu_instance_type=<type>
+terraform apply
 terraform output deploy_role_arn
 ```
 
@@ -207,4 +211,4 @@ Then set the GitHub variables and push to `main`. The workflow runs the tests, b
 
 ## What it costs when idle
 
-Close to nothing: DynamoDB, Lambda, API Gateway, Cognito and Amplify bill per use; S3 and ECR bill for stored bytes; the secret is about $0.40 a month. The GPU machines are the cost, and only while a lease is running plus the roughly 15 minute tail.
+Close to nothing: DynamoDB, Lambda, API Gateway, Cognito and Amplify bill per use; S3 and ECR bill for stored bytes; the secret is about $0.40 a month. The worker machines are the cost, and only while a lease is running plus the roughly 15 minute tail.

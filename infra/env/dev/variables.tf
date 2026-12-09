@@ -10,7 +10,14 @@ variable "github_repository" {
   default     = "OpenModelPlayground/omp"
 }
 
-variable "gpu_instance_type" {
-  description = "EC2 instance type for GPU workers. Its single GPU needs about 53 GB of memory for the unpacked model."
+variable "worker_gpu" {
+  description = "Run workers on a GPU. False runs the model on the CPU, which needs no GPU quota and is much slower."
+  type        = bool
+  default     = false
+}
+
+variable "worker_instance_type" {
+  description = "EC2 instance type for workers. On CPU the model takes about 106 GB of memory; on GPU about 53 GB on one GPU."
   type        = string
+  default     = "r7i.8xlarge"
 }
