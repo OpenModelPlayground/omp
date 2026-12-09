@@ -102,6 +102,8 @@ Everything else that used to be a variable is now a fixed value in the code (see
 ### `worker.tf`: the GPU side
 
 - **`local.table_actions`**: the list of DynamoDB actions, shared by the API and the worker.
+- **Model cache**: the first worker start downloads the model from Hugging Face and copies it to `models/` in the bucket (about 53 GB a model, roughly $1.20 a month). Later starts read it from the bucket. The disk has 1,000 MB/s throughput so the copy is not held back by the default 125 MB/s.
+  - Caveat: delete `models/<id>/` in the bucket to fetch a model again after it changes upstream.
 - **`aws_ecr_repository.worker`** (ECR): stores the worker's container image. CI builds the image and pushes it here; GPU machines pull it from here.
   - Caveat: old images are never deleted. Each is several GB; clear them out now and then.
   - Caveat: the task always runs the tag `latest`, so a new push changes what the next lease runs.

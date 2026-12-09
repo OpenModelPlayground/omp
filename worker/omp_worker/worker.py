@@ -11,7 +11,7 @@ from pathlib import Path
 import boto3
 import omp_edits
 
-from . import jobs
+from . import cache, jobs
 from .store import Store, iso_ms, new_id
 
 log = logging.getLogger("omp_worker")
@@ -316,7 +316,10 @@ class Worker:
             self.m = self.loader(model_id, self.device)
         else:
             from omp_engine import Model
+            from omp_engine import model as engine_model
 
+            if os.environ.get("OMP_MODEL_BUCKET_CACHE", "1") != "0":
+                engine_model.resolver = lambda mid: cache.fetch(self.store, mid, engine_model.hub)
             self.m = Model.load(model_id, device=self.device)
         self.applied = jobs.BASE
         return self.m

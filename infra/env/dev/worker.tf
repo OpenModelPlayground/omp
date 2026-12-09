@@ -103,6 +103,8 @@ resource "aws_launch_template" "gpu" {
     ebs {
       volume_size = 250
       volume_type = "gp3"
+      iops        = 4000
+      throughput  = 1000
       encrypted   = true
     }
   }

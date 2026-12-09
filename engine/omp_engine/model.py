@@ -17,6 +17,8 @@ REPOS = {
     "caveling-2-mini": "caveman-so/caveling-2-mini",
 }
 Directions = Callable[[str], Tensor]
+# Set by the worker to fetch model files from its own store before the hub.
+resolver: Callable[[str], str] | None = None
 REPLY = ("<|message_model|>", "<|content_text|>")
 
 
@@ -25,6 +27,10 @@ def source(model_id: str) -> str:
     local = os.environ.get("OMP_MODEL_" + model_id.upper().replace("-", "_"))
     if local:
         return local
+    return resolver(model_id) if resolver else hub(model_id)
+
+
+def hub(model_id: str) -> str:
     from huggingface_hub import snapshot_download
 
     return snapshot_download(REPOS[model_id])
