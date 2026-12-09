@@ -54,13 +54,13 @@
  ],
  "subscription": null,
  "device": "cpu",
- "credits_per_second": 1,
+ "credits_per_second": 2,
  "rates": [
   {
    "device": "cpu",
-   "credits_per_second": 1,
-   "cents_per_hour_min": 340,
-   "cents_per_hour_max": 500
+   "credits_per_second": 2,
+   "cents_per_hour_min": 680,
+   "cents_per_hour_max": 1000
   },
   {
    "device": "gpu",

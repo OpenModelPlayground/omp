@@ -69,3 +69,24 @@ def test_tune_stops(m, directions):
         seed=0,
     )
     assert len(r["trials"]) == 2
+
+
+def test_tune_trials_match_a_full_apply(m, directions):
+    """Each trial starts from the edits before the tuned one; its score must equal the score of
+    applying the whole edits file with that trial's settings."""
+    base = bench.baseline(m, REFUSAL, HARMLESS)
+    s = doc(
+        direction(layers=[1, 3], strength=0.5),
+        direction(layers=[2, 5]),
+        {"type": "expert", "layers": [1, 1], "experts": [3], "mode": "mute"},
+        {"type": "structure", "loop_passes": 2},
+    )
+    get = lambda ref: directions
+    r = search.tune(m, s, "e1", get, base, "sweep", 6, seed=3)
+    for t in r["trials"]:
+        full = {**s, "edit": list(s["edit"])}
+        full["edit"][1] = {**search.edited(s["edit"][1], t["params"]), "on": True}
+        m.apply(full, get)
+        score = bench.instant(m, base)
+        assert score["refusal"] == pytest.approx(t["refusal"], abs=1e-5)
+        assert score["drift"] == pytest.approx(t["drift"], abs=1e-5)

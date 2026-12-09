@@ -5,7 +5,7 @@ import warnings
 
 import optuna
 
-from . import bench
+from . import bench, edits
 
 
 def _sampler(method: str, trials: int, seed: int | None):
@@ -97,6 +97,9 @@ def tune(
         directions=["minimize", "minimize"], sampler=_sampler(method, trials, seed)
     )
     done: list[dict] = []
+    # Edits before the tuned one (a merge above all) are applied once; each trial starts from there.
+    m.apply({**doc, "edit": doc["edit"][:index]}, directions)
+    m.mark()
     try:
         for _ in range(trials):
             if should_stop and should_stop():
@@ -105,7 +108,11 @@ def tune(
             params = _params(trial, m.num_layers)
             s = copy.deepcopy(doc)
             s["edit"][index] = {**edited(edit, params), "on": True}
-            m.apply(s, directions)
+            m.check(s)
+            m.rollback()
+            for e in s["edit"][index:]:
+                if e["on"]:
+                    edits.apply(m, e, directions)
             score = bench.instant(m, base)
             record = {"params": params, "refusal": score["refusal"], "drift": score["drift"]}
             done.append(record)

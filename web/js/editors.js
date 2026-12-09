@@ -150,11 +150,11 @@ export function editEditor(ctx, e) {
 export function tuneControl(ctx, e) {
   const t = ctx.store.get().tune;
   let method = t?.editId === e.id ? t.method : 'tpe';
-  const trials = h('input', { type: 'number', min: 4, max: 512, step: 1, value: t?.editId === e.id ? t.total : 32, 'aria-label': 'Trials', style: { width: '5.5em' }, 'data-k': 'trials' });
+  const trials = h('input', { type: 'number', min: 4, max: 512, step: 1, value: t?.editId === e.id ? t.total : 16, 'aria-label': 'Trials', style: { width: '5.5em' }, 'data-k': 'trials' });
   const running = t && t.status === 'running' && t.editId === e.id;
   const btn = key(running ? 'Stop' : 'Tune', null, running ? '' : 'primary', { 'data-k': 'tune' });
   if (running) btn.setAttribute('aria-busy', 'true');
-  btn.addEventListener('click', () => (running ? ctx.tune.stop() : ctx.tune.start(e.id, method, +trials.value || 32)));
+  btn.addEventListener('click', () => (running ? ctx.tune.stop() : ctx.tune.start(e.id, method, +trials.value || 16)));
   return h('div.field.row', h('span.lbl', 'Tune'),
     h('div.keys', seg([['sweep', 'Sweep'], ['tpe', 'TPE']], method, (v) => { method = v; }, 'Method'), trials, btn));
 }

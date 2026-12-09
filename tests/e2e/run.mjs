@@ -222,7 +222,7 @@ test('settings', async (size) => {
   check('balance prominent', /41\s?250/.test(await page.textContent('.balance .readout.big')));
   check('sidebar sections', JSON.stringify(await page.$$eval('.set-nav a', (a) => a.map((x) => x.textContent))) === JSON.stringify(['Credits', 'Compute', 'API keys', 'Profile']));
   check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$17\.00/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
-  check('rates for both devices', JSON.stringify(await page.$$eval('.rates tbody tr', (r) => r.map((x) => x.textContent.replace(/\s/g, '')))) === JSON.stringify(['CPU3600$3.40to$5.00', 'GPU10800$10.20to$15.00']) && (await page.getAttribute('.rates tr[aria-current]', 'data-device')) === 'cpu');
+  check('rates for both devices', JSON.stringify(await page.$$eval('.rates tbody tr', (r) => r.map((x) => x.textContent.replace(/\s/g, '')))) === JSON.stringify(['CPU7200$6.80to$10.00', 'GPU10800$10.20to$15.00']) && (await page.getAttribute('.rates tr[aria-current]', 'data-device')) === 'cpu');
   check('time left names the device', /CPU time/.test(await page.textContent('.balance')));
   check('no subscription box without one', !(await page.$('.subscr')));
   await page.click('.set-nav a[href="#keys"]');
@@ -493,7 +493,7 @@ test('project bench tune evals export', async (size) => {
   await page.click('.edits-list .srow:nth-child(1) .row-main');
   await page.click('.editor [data-k="tune"]');
   await page.waitForSelector('.tune-chart .chart');
-  await page.waitForFunction(() => document.querySelectorAll('.trials tbody tr').length >= 32, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('.trials tbody tr').length >= 16, null, { timeout: 10000 });
   await shot(page, 'ide-tune');
   await page.click('.trials tbody tr:first-child .key');
   await page.waitForTimeout(900);

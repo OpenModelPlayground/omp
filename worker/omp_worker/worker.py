@@ -42,7 +42,7 @@ class Worker:
         self.poll = poll
         self.first_job_wait = first_job_wait
         self.device = os.environ.get("OMP_DEVICE") or _default_device()
-        default_rate = 3 if self.device.startswith("cuda") else 1
+        default_rate = 3 if self.device.startswith("cuda") else 2
         self.rate = int(os.environ.get("OMP_CREDITS_PER_SECOND") or default_rate)
         self.gallery_file = os.environ.get("OMP_GALLERY_FILE") or str(GALLERY)
         self.loader = loader
@@ -311,6 +311,7 @@ class Worker:
             gc.collect()
             _empty_cache()
         log.info("loading %s on %s", model_id, self.device)
+        _threads(self.device)
         if self.loader:
             self.m = self.loader(model_id, self.device)
         else:
@@ -381,6 +382,15 @@ class Worker:
         fields["updated"] = self.now()
         self.store.set(job["PK"], job["SK"], fields)
         log.info("job %s %s: %s", job["SK"], job["kind"], fields["status"])
+
+
+def _threads(device: str) -> None:
+    """On CPU, one thread per physical core: hyperthreads slow matrix maths down."""
+    if device.startswith("cuda") or os.environ.get("OMP_NUM_THREADS"):
+        return
+    import torch
+
+    torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
 
 
 def _default_device() -> str:

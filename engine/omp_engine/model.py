@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable, Iterator
+from functools import cached_property
 
 import omp_edits
 import torch
@@ -36,7 +37,7 @@ class Model:
         self.hf = hf
         self.tokenizer = tokenizer
         self.device = torch.device(device)
-        self.batch_size = 32 if self.device.type == "cuda" else 8
+        self.batch_size = int(os.environ.get("OMP_BATCH") or 32)
         self.text = hf.config.text_config
         self.lm = hf.model.language_model
         self.layers = self.lm.layers
@@ -47,12 +48,19 @@ class Model:
         self._query = self.lm.message_input.query
         self._backup: dict[str, Tensor] = {}
         self._disk: set[str] = set()
+        # a second restore point above the base one, used while tuning (mark, rollback)
+        self._mark: dict[str, Tensor] | None = None
+        self._dirty: set[str] = set()
+        self._mark_structure: dict = {}
         self._others: dict[str, Checkpoint] = {}
 
     @classmethod
     def load(cls, model_id: str, device: str = "cpu", dtype: torch.dtype | None = None) -> "Model":
         if dtype is None:
-            dtype = torch.bfloat16 if device.startswith("cuda") else torch.float32
+            name = os.environ.get("OMP_DTYPE") or (
+                "bfloat16" if device.startswith("cuda") else "float32"
+            )
+            dtype = getattr(torch, name)
         path = source(model_id)
         # a device_map needs accelerate; the CPU default does not
         kw = {} if device == "cpu" else {"device_map": device}
@@ -114,6 +122,10 @@ class Model:
         """The tensor `name`, to be changed in place. Its base value is kept first: a copy in memory,
         or, with `from_disk`, the knowledge that it can be read back from the checkpoint."""
         t = self.tensors[name]
+        if self._mark is not None:
+            if name not in self._mark:
+                self._mark[name] = t.detach().clone()
+            self._dirty.add(name)
         if name not in self._backup and name not in self._disk:
             if from_disk:
                 self._disk.add(name)
@@ -139,7 +151,23 @@ class Model:
             self.tensors[name].copy_(self.base.read(name))
         self._backup.clear()
         self._disk.clear()
+        self._mark = None
+        self._dirty.clear()
         self.set_structure(**self.base_structure)
+
+    def mark(self) -> None:
+        """Remember the model as it is now, so `rollback` can return to it without redoing the
+        edits applied so far."""
+        self._mark, self._mark_structure = {}, self.structure()
+        self._dirty.clear()
+
+    @torch.no_grad()
+    def rollback(self) -> None:
+        """Back to the last `mark`: only tensors changed since the previous rollback are copied."""
+        for name in self._dirty:
+            self.tensors[name].copy_(self._mark[name])
+        self._dirty.clear()
+        self.set_structure(**self._mark_structure)
 
     def other(self, model_id: str) -> Checkpoint:
         if model_id not in self._others:
@@ -179,7 +207,7 @@ class Model:
         )
         return text + self.reply_prefix if reply else text
 
-    @property
+    @cached_property
     def reply_prefix(self) -> str:
         vocab = self.tokenizer.get_vocab()
         return "".join(REPLY) if all(t in vocab for t in REPLY) else ""
@@ -200,12 +228,16 @@ class Model:
     @torch.no_grad()
     def first_token_logits(self, prompts: list[str]) -> Tensor:
         """Next-token logits after each prompt, float32 on CPU, [N, V]."""
+        # batches of similar length waste less on padding
+        order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
         out = []
-        for enc, last in self.batches(prompts):
+        for enc, last in self.batches([prompts[i] for i in order]):
             h = self.lm(**enc).last_hidden_state
             h = h[torch.arange(len(last), device=h.device), last]
             out.append(self.hf.logit_softcap(self.hf.lm_head(h).float()).cpu())
-        return torch.cat(out)
+        back = torch.empty(len(order), dtype=torch.long)
+        back[torch.tensor(order, dtype=torch.long)] = torch.arange(len(order))
+        return torch.cat(out)[back]
 
     @torch.no_grad()
     def hidden(self, prompts: list[str]) -> Tensor:
