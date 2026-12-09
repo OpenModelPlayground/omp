@@ -112,7 +112,7 @@ const ctx = {
     async start(editId, method, total) {
       const prev = store.get().tune;
       if (prev?.job) prev.job.cancel();
-      store.set({ tune: { editId, method, total, trials: [], front: [], status: 'running', chosen: null } });
+      store.set({ tune: { editId, method, total, trials: [], front: [], status: 'running', chosen: null, started: Date.now(), stage: 'queued' } });
       bottom?.show('tune');
       try {
         const toml = await store.flush();
@@ -120,7 +120,10 @@ const ctx = {
           onProgress: (s) => {
             const p = s.progress || {};
             const t = store.get().tune;
-            if (t?.job === job) store.set({ tune: { ...t, trials: p.trials || t.trials, front: p.front || t.front } });
+            if (t?.job !== job) return;
+            const stage = s.status === 'queued' ? 'queued' : p.stage || 'prepare';
+            const trialsAt = t.trialsAt || (stage === 'trials' ? Date.now() : null);
+            store.set({ tune: { ...t, stage, trialsAt, trials: p.trials || t.trials, front: p.front || t.front } });
           },
         });
         store.set({ tune: { ...store.get().tune, job } });

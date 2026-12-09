@@ -1,5 +1,5 @@
 import * as api from '../api.js';
-import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, busy, fmt, clear, listOf } from '../ui.js';
+import { h, append as ui_append, icon, key, iconKey, confirmIcon, toggle, busy, fmt, clear, listOf, duration } from '../ui.js';
 import { benchGroup, benchHead, runKey } from './results.js';
 import { mountEvals } from './evals.js';
 import { tuneChart } from '../controls.js';
@@ -89,6 +89,24 @@ export function mountBottom(el, ctx) {
 
   /* ---------- tune ---------- */
 
+  // Stage, elapsed time and time left of a running tune, ticking once a second.
+  function running(t, STAGES = { queued: 'Queued', prepare: 'Preparing', baseline: 'Baseline', trials: 'Running' }) {
+    clearInterval(running.clock);
+    if (t.status !== 'running') return [];
+    const elapsed = h('span.v'), left = h('span.v');
+    const upd = () => {
+      elapsed.textContent = duration((Date.now() - t.started) / 1000);
+      const n = t.trials.length;
+      left.textContent = n && t.trialsAt ? duration(((Date.now() - t.trialsAt) / n) * (t.total - n) / 1000) : '--';
+    };
+    upd();
+    running.clock = setInterval(upd, 1000);
+    return [
+      h('span.readout.sm.tune-stage', h('span.u', 'stage'), h('span.v', STAGES[t.stage] || 'Queued')),
+      h('span.readout.sm', h('span.u', 'elapsed'), elapsed),
+      h('span.readout.sm', h('span.u', 'left'), left)];
+  }
+
   function tunePane(pane, ctx) {
     const chart = h('div.tune-chart');
     const body = h('tbody');
@@ -118,6 +136,7 @@ export function mountBottom(el, ctx) {
         ui_append(head, [
           h('span.readout.sm', h('span.u', 'trials'), h('span.v', `${t.trials.length}/${t.total}`)),
           h('span.readout.sm', h('span.u', 'front'), h('span.v', String(t.front?.length || 0))),
+          ...running(t),
           edit ? key(editLabel(edit, state), () => store.open(`edit:${edit.id}`), 'text') : null,
           t.status === 'running' ? key('Stop', () => ctx.tune.stop()) : null,
           t.error ? h('span.err', t.error) : null]);

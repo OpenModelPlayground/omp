@@ -288,8 +288,11 @@ def agent(ctx: Context, data: dict) -> dict:
 def tune(ctx: Context, data: dict) -> dict:
     from omp_engine import search
 
+    ctx.progress({"stage": "prepare", "trials": []}, force=True)
     doc, directions, fp, _ = ctx.prepare(data["toml"])
+    ctx.progress({"stage": "baseline", "trials": []}, force=True)
     base = ctx.tune_baseline()
+    ctx.progress({"stage": "trials", "trials": []}, force=True)
     edit = next((e for e in doc["edit"] if e["id"] == data["edit_id"]), None)
     if not edit or edit["type"] != "direction":
         raise JobError("edit_id: not a direction edit in the toml")
@@ -302,10 +305,10 @@ def tune(ctx: Context, data: dict) -> dict:
         base,
         data.get("method", "tpe"),
         min(int(data.get("trials") or 64), 256),
-        on_trial=lambda trials: ctx.progress({"trials": trials}),
+        on_trial=lambda trials: ctx.progress({"stage": "trials", "trials": trials}),
         should_stop=ctx.should_stop,
     )
-    ctx.progress({"trials": r["trials"]}, force=True)
+    ctx.progress({"stage": "trials", "trials": r["trials"]}, force=True)
     ctx.w.applied = fp
     return r
 

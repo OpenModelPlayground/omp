@@ -38,6 +38,7 @@ def start(w, env, clock, load_s=60):
     assert env.lease_item()["last_active"] == int(clock.t)
     clock.t += load_s
     w.load("inkling-2-mini")
+    assert env.lease_item()["stage"] == "load"
     w.adopt()
     lease = env.lease_item()
     assert lease["status"] == "ready"

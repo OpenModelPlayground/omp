@@ -146,6 +146,7 @@ def test_tune(serving, env):
     r = item["result"]
     assert len(r["trials"]) == 3 and r["front"]
     assert item["progress"]["trials"] == r["trials"]
+    assert item["progress"]["stage"] == "trials"
     assert set(r["trials"][0]) == {"params", "refusal", "drift"}
 
 
