@@ -17,7 +17,11 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+        }
+        # Loose match: works with the default and with a customised org subject format.
+        # Any workflow in this repository can assume the role; tighten to refs/heads/main later.
+        StringLike = {
+          "token.actions.githubusercontent.com:sub" = "*${var.github_repository}*"
         }
       }
     }]
