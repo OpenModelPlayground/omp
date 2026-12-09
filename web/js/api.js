@@ -181,7 +181,7 @@ async function call(method, path, body, retried = false) {
 
 function shortStatus(s) {
   if (s === 402) return 'No credits';
-  if (s === 429) return 'GPU busy';
+  if (s === 429) return 'Busy';
   if (s === 404) return 'Not found';
   if (s >= 500) return 'Server error';
   return 'Request failed';

@@ -209,6 +209,24 @@ terraform output deploy_role_arn
 
 Then set the GitHub variables and push to `main`. The workflow runs the tests, builds `build/api.zip`, applies Terraform, builds and pushes the worker image, writes `web/config.js` from the outputs and uploads `web/` to Amplify. The site is at the `web_url` output.
 
+## Pricing and margin
+
+A worker second costs the user 1 credit on CPU and 3 credits on GPU. The rates are in `api/omp_api/leases.py` (`RATES`) and the packs and the plan in `api/omp_api/stripe.py`. Settings shows users the price of an hour on each device.
+
+| | CPU (`r7i.8xlarge`) | GPU (`p5.4xlarge`) |
+|---|---|---|
+| AWS price per hour, on demand, us-east-1, with the disk | about $2.14 | about $6.91 |
+| Cost per billed hour, allowing 40% for time AWS bills and the user is not (boot, model load, the 15 minute tail) | about $3.00 | about $9.67 |
+| Credits per hour | 3,600 | 10,800 |
+| Cheapest way to buy (the plan, $17 for 18,000), after Stripe's fee | $3.24 | $9.73 |
+| Dearest way to buy (the small pack, $5 for 3,600), after Stripe's fee | $4.56 | $13.67 |
+
+So every purchase option earns a little over cost on both devices, least on the plan and most on the small pack.
+
+- Caveat: the AWS prices come from third-party price lists, not from an AWS bill. Check them for your region.
+- Caveat: the 40% allowance is an assumption. Short sessions cost more than that: a ten minute session still pays for boot, load and the tail. The 600 free sign-up credits are a pure cost.
+- Caveat: `p5.4xlarge` is the cheapest AWS machine found with one GPU large enough. If you use another, redo the sum and change `RATES`.
+
 ## What it costs when idle
 
 Close to nothing: DynamoDB, Lambda, API Gateway, Cognito and Amplify bill per use; S3 and ECR bill for stored bytes; the secret is about $0.40 a month. The worker machines are the cost, and only while a lease is running plus the roughly 15 minute tail.

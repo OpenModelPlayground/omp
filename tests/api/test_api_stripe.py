@@ -138,15 +138,22 @@ def stored_form(emu, url, folder):
 def test_plan_checkout_and_validation(emu, user):
     credits = user.api.get("/v1/credits").body
     assert credits["plans"] == [
-        {"id": "monthly", "name": "Monthly", "credits": 18000, "price_cents": 1500}
+        {"id": "monthly", "name": "Monthly", "credits": 18000, "price_cents": 1700}
         | {"interval": "month"}
     ]
     assert credits["subscription"] is None
+    assert (credits["device"], credits["credits_per_second"]) == ("cpu", 1)
+    assert credits["rates"] == [
+        {"device": "cpu", "credits_per_second": 1}
+        | {"cents_per_hour_min": 340, "cents_per_hour_max": 500},
+        {"device": "gpu", "credits_per_second": 3}
+        | {"cents_per_hour_min": 1020, "cents_per_hour_max": 1500},
+    ]
     r = user.api.post("/v1/credits/checkout", {"plan": "monthly"})
     assert r.status == 200, r
     form = stored_form(emu, r["url"], "sessions")
     assert form["mode"] == "subscription"
-    assert form["line_items[0][price_data][unit_amount]"] == "1500"
+    assert form["line_items[0][price_data][unit_amount]"] == "1700"
     assert form["line_items[0][price_data][recurring][interval]"] == "month"
     assert form["subscription_data[metadata][uid]"] == user.uid
     assert form["subscription_data[metadata][plan]"] == "monthly"

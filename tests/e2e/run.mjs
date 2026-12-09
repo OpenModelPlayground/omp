@@ -220,8 +220,10 @@ test('settings', async (size) => {
   check('3 packs', (await page.$$('.packs .key')).length === 3);
   check('ledger rows', (await page.$$('.ledger tbody tr')).length === 4);
   check('balance prominent', /41\s?250/.test(await page.textContent('.balance .readout.big')));
-  check('sidebar sections', JSON.stringify(await page.$$eval('.set-nav a', (a) => a.map((x) => x.textContent))) === JSON.stringify(['Credits', 'GPU', 'API keys', 'Profile']));
-  check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$15\.00/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
+  check('sidebar sections', JSON.stringify(await page.$$eval('.set-nav a', (a) => a.map((x) => x.textContent))) === JSON.stringify(['Credits', 'Compute', 'API keys', 'Profile']));
+  check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$17\.00/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
+  check('rates for both devices', JSON.stringify(await page.$$eval('.rates tbody tr', (r) => r.map((x) => x.textContent.replace(/\s/g, '')))) === JSON.stringify(['CPU3600$3.40to$5.00', 'GPU10800$10.20to$15.00']) && (await page.getAttribute('.rates tr[aria-current]', 'data-device')) === 'cpu');
+  check('time left names the device', /CPU time/.test(await page.textContent('.balance')));
   check('no subscription box without one', !(await page.$('.subscr')));
   await page.click('.set-nav a[href="#keys"]');
   check('hash kept', page.url().endsWith('#keys'));
@@ -571,7 +573,7 @@ test('project 402 and 429', async (size) => {
   await u.page.waitForSelector('.bm tbody tr');
   await u.page.click('.bm [data-tier="quick"]');
   await u.page.waitForSelector('.frame .notice:not(:empty)');
-  check('429 notice', /GPU busy/.test(await u.page.textContent('.frame .notice')));
+  check('429 notice', /Busy/.test(await u.page.textContent('.frame .notice')));
   await u.close();
 });
 

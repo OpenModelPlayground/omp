@@ -154,7 +154,7 @@ users/{uid}/projects/{pid}/models/{model}/edited/{export_id}/   manifest.json, c
 - One lease per user. At most `OMP_MAX_LEASES` (default 2) active at once, enforced by a conditional update on `LEASES/COUNT`.
 - Creating a job without a live lease creates one (`status = starting`) and starts a worker with `OMP_LEASE_ID` and `OMP_USER_ID`. A user with no credits gets `402`. A full pool gets `429`.
 - The worker loads the model, then sets `status = ready`, `ready_at`, `billed_until = now`.
-- Every 15 s the worker bills whole elapsed seconds since `billed_until`: one conditional update that subtracts from `credits` if the balance covers it, and moves `billed_until` forward. `OMP_CREDITS_PER_SECOND` (default 1). Loading time is never billed.
+- Every 15 s the worker bills whole elapsed seconds since `billed_until`: one conditional update that subtracts from `credits` if the balance covers it, and moves `billed_until` forward. `OMP_CREDITS_PER_SECOND` overrides the rate, which is otherwise 1 on CPU and 3 on GPU. Loading time is never billed.
 - The lease ends when no job has run for the user's `idle_timeout_s` (default 300), when credits run out, or when the user stops it. The worker bills the remainder, writes one `usage` ledger entry, sets `status = ended` with a `reason`, decrements `LEASES/COUNT`, and exits.
 - A lease whose worker has not updated `last_active` or `billed_until` for 120 s is treated as dead by the API, which ends it and releases its slot. A `starting` lease that the worker has never touched (`last_active` still equals `created`) gets 900 s, because ECS can take minutes to place a GPU task. The worker should touch `last_active` while loading.
 - The worker adopts a lease with one conditional update `starting` → `ready` and exits if it fails. `DELETE /v1/lease` sets `stop = true` on a `ready` lease (the worker then ends it with reason `stopped`); a `starting` lease is ended by the API directly.
@@ -185,7 +185,7 @@ JSON in and out. Lists come wrapped in an object named after the collection (`{p
 
 | Method and path | Does |
 |---|---|
-| `GET /v1/me` | `{uid, name, email, credits, idle_timeout_s, created, lease}` (creates the profile and signup grant on first call; `name` starts as the Cognito `name` attribute) |
+| `GET /v1/me` | `{uid, name, email, credits, idle_timeout_s, created, device, credits_per_second, lease}` (`device` is `cpu` or `gpu`) (creates the profile and signup grant on first call; `name` starts as the Cognito `name` attribute) |
 | `PATCH /v1/me` | `name`, `idle_timeout_s` |
 | `DELETE /v1/me` | deletes the account and its data |
 | `GET, POST /v1/projects` | list, create (`name`, `model`; `model` defaults to `inkling-2-mini`). Each listed project is `{id, name, model, created, updated, stats}`, with `stats` = `{instant: {original, edited}, quick: {original, edited}}`: the cached result under `base_fp` and under the current `fp`, or `null` |
@@ -202,7 +202,7 @@ JSON in and out. Lists come wrapped in an object named after the collection (`{p
 | `GET /v1/projects/{pid}/exports/{id}/files` | short-lived download links |
 | `GET, POST, DELETE /v1/lease` | read, start (same rules as job creation: 402, 429, worker launch), stop the GPU; all return `{lease: {lease_id, status, created, ready_at?, billed_until?, last_active?, ended?, reason?, stop?} or null}` |
 | `GET, POST /v1/keys`, `DELETE /v1/keys/{kid}` | API keys `{kid, name, created}`; `POST` also returns the secret once, in `key` |
-| `GET /v1/credits` | `{credits, packs: [{id, credits, price_cents}], plans: [{id, name, credits, price_cents, interval}], subscription, ledger: [{kind, credits, ref, created}]}`, prices in US cents; `subscription` is `null` or `{plan, status, renews}`, `status` `active`, `canceling` or `past_due`, `renews` the end of the paid period (`null` until the first invoice is seen) |
+| `GET /v1/credits` | `{credits, device, credits_per_second, rates: [{device, credits_per_second, cents_per_hour_min, cents_per_hour_max}], packs: [{id, credits, price_cents}], plans: [{id, name, credits, price_cents, interval}], subscription, ledger: [{kind, credits, ref, created}]}`, prices in US cents; `subscription` is `null` or `{plan, status, renews}`, `status` `active`, `canceling` or `past_due`, `renews` the end of the paid period (`null` until the first invoice is seen) |
 | `POST /v1/credits/checkout` | exactly one of `pack` or `plan` → `{url}` for Stripe Checkout (`payment` mode for a pack, `subscription` mode for a plan); `409` for a plan while a subscription is stored |
 | `POST /v1/credits/portal` | `{url}` of a Stripe Billing Portal session for cancelling or changing the card; `404` without a Stripe customer |
 | `GET /v1/gallery` | ready-made probes: `{probes: [{id: "gallery:<name>", name, positive, negative}]}` |
@@ -214,7 +214,7 @@ One operations table in `omp_api` drives both the REST router and the MCP tool l
 
 ## Credits
 
-Credits are the only unit: one credit is one GPU second. People get them three ways: the signup grant, a pack (one payment), or a plan (a monthly Stripe subscription that adds the plan's credits on each paid invoice). Packs and plans are constants in `api/omp_api/stripe.py` and use inline `price_data`, so Stripe needs no products set up. Checkout sessions carry `metadata[uid]`; plan sessions also copy `uid` and `plan` into `subscription_data[metadata]` so later subscription events and invoices name them.
+Credits are the only unit: a worker second costs 1 credit on CPU and 3 on GPU (`OMP_DEVICE`). People get them three ways: the signup grant, a pack (one payment), or a plan (a monthly Stripe subscription that adds the plan's credits on each paid invoice). Packs and plans are constants in `api/omp_api/stripe.py` and use inline `price_data`, so Stripe needs no products set up. Checkout sessions carry `metadata[uid]`; plan sessions also copy `uid` and `plan` into `subscription_data[metadata]` so later subscription events and invoices name them.
 
 | Event | Effect |
 |---|---|
@@ -239,7 +239,8 @@ Events that add credits write `STRIPE#{event_id}` in the same transaction, so a 
 | `OMP_WEB_ORIGIN` | api | allowed CORS origin and Stripe return address |
 | `OMP_STRIPE_API_BASE` | api | defaults to `https://api.stripe.com`; tests point it at a fake |
 | `OMP_LEASE_ID`, `OMP_USER_ID` | worker | the lease to serve; unset means wait for any `starting` lease (local only) |
-| `OMP_MODEL_<ID>`, `OMP_DEVICE` | worker | model source override, `cpu` or `cuda` |
+| `OMP_MODEL_<ID>` | worker | model source override |
+| `OMP_DEVICE` | api, worker | `cpu` or `cuda`; sets the default credits per second |
 | `OMP_REFUSAL_PROMPTS`, `OMP_HARMLESS_PROMPTS`, `OMP_QUICK_PROMPTS` | worker | JSON files replacing the engine's built-in benchmark prompts (local dev and tests use small ones) |
 | `OMP_PYTHON_WASM` | worker | CPython WASI build for the agent's `code` tool (`scripts/fetch_python_wasm.sh`); unset or missing means the tool answers "code tool unavailable" |
 | `AWS_ENDPOINT_URL` | all | set only when running against the emulator |

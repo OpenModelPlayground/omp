@@ -10,7 +10,7 @@ A project holds a list of **edits** applied to the untouched original weights. E
 - Create an account, sign in and reset a password on our own pages.
 
 **Frame, on every page after login**
-- Reach settings and see the GPU state.
+- Reach settings and see whether a worker is connected.
 
 **Dashboard**
 - List, create, open and delete projects.
@@ -39,9 +39,9 @@ A project holds a list of **edits** applied to the untouched original weights. E
 **MCP**
 - Do everything above from an external agent, except buying credits, managing keys and deleting the account.
 
-## GPU and billing
+## Compute and billing
 
-The first experiment takes a lease and starts a GPU worker. The user pays one credit per second from the moment the model is loaded until the lease ends. The worker shuts itself down when idle, when credits run out, or when the user stops it. At most two leases run at once.
+The first experiment takes a lease and starts a worker that holds the model. Workers run on a CPU machine by default; a GPU machine is one Terraform switch away. The user pays one credit per second on CPU and three on GPU, from the moment the model is loaded until the lease ends. Settings shows what an hour costs on each. The worker shuts itself down when idle, when credits run out, or when the user stops it. At most one lease runs at once on the default setup.
 
 ## AWS
 
@@ -54,6 +54,6 @@ S3, DynamoDB, Lambda, API Gateway, Cognito, ECS, ECR, Amplify, Secrets Manager, 
 | Engine | CPU, tiny Inkling checkpoint | edits, probes, benchmarks, search, export |
 | Services | AWS Emulator | every API route, leases, billing, Stripe webhook, MCP |
 | End to end | AWS Emulator, local worker, headless browser | each line under "What a person can do" |
-| Real run | a real AWS account with a GPU | real Inkling numbers and the main panel user test |
+| Real run | a real AWS account | real Inkling numbers |
 
 The shared contracts are in [contracts.md](contracts.md).

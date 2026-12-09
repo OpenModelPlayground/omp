@@ -1,7 +1,7 @@
-// GPU connection control for the frame, modelled on Colab's runtime control:
-// one Connect key that allocates the GPU, shows Connecting while it starts and a
+// Compute connection control for the frame, modelled on Colab's runtime control:
+// one Connect key that allocates a worker, shows Connecting while it starts and a
 // compact running-time readout once ready; a dropdown holds the resource readouts
-// and Disconnect. Starting a job without a GPU still connects on its own (API side).
+// and Disconnect. Starting a job without a worker still connects on its own (API side).
 import * as api from './api.js';
 import { h, icon, duration, fmt } from './ui.js';
 
@@ -22,11 +22,12 @@ export function runtimeControl({ status, refresh, notice }) {
   const label = h('span.rt-label');
   const time = h('span.rt-time');
   const main = h('button.rt-main', { type: 'button', onclick: onMain }, label, time);
-  const more = h('button.rt-more', { type: 'button', title: 'GPU', 'aria-label': 'GPU', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => (pop ? close() : openPop()) }, icon('chevron'));
-  const el = h('div.rt', { role: 'group', 'aria-label': 'GPU' }, main, more);
+  const more = h('button.rt-more', { type: 'button', title: 'Compute', 'aria-label': 'Compute', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => (pop ? close() : openPop()) }, icon('chevron'));
+  const el = h('div.rt', { role: 'group', 'aria-label': 'Compute' }, main, more);
   let pop = null, tick = null, prev = 'off', stopping = false;
 
   const rate = () => status.lease?.credits_per_second ?? status.me?.credits_per_second ?? 1;
+  const device = () => (status.me?.device === 'gpu' ? 'GPU' : 'CPU');
   const credits = () => status.lease?.credits ?? status.me?.credits;
   const since = () => toMs(status.lease?.ready_at) || Date.now();
 
@@ -73,21 +74,21 @@ export function runtimeControl({ status, refresh, notice }) {
       label.textContent = 'Connect';
       time.textContent = '';
       main.removeAttribute('aria-busy');
-      main.setAttribute('aria-label', 'Connect GPU');
+      main.setAttribute('aria-label', 'Connect');
       main.removeAttribute('aria-haspopup');
     } else if (st === 'starting') {
       label.textContent = 'Connecting';
       time.textContent = '';
       main.setAttribute('aria-busy', 'true');
-      main.setAttribute('aria-label', 'GPU connecting');
+      main.setAttribute('aria-label', 'Connecting');
       main.setAttribute('aria-haspopup', 'dialog');
     } else {
-      label.textContent = 'GPU';
+      label.textContent = device();
       main.removeAttribute('aria-busy');
       main.setAttribute('aria-haspopup', 'dialog');
       const upd = () => {
         time.textContent = duration((Date.now() - since()) / 1000);
-        main.setAttribute('aria-label', `GPU connected ${time.textContent}`);
+        main.setAttribute('aria-label', `${device()} connected ${time.textContent}`);
         if (pop) fill();
       };
       upd();
@@ -127,7 +128,7 @@ export function runtimeControl({ status, refresh, notice }) {
 
   function openPop() {
     closeAll();
-    pop = h('div.rt-pop', { role: 'dialog', 'aria-label': 'GPU', tabIndex: -1 },
+    pop = h('div.rt-pop', { role: 'dialog', 'aria-label': 'Compute', tabIndex: -1 },
       h('dl.rt-dl', row('state', 'State'), row('time', 'Running'), row('credits', 'Credits'), row('rate', 'Rate'), row('left', 'Time left'), row('idle', 'Idle off')),
       h('div.rt-act'));
     fill();
