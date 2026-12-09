@@ -241,6 +241,7 @@ Events that add credits write `STRIPE#{event_id}` in the same transaction, so a 
 | `OMP_LEASE_ID`, `OMP_USER_ID` | worker | the lease to serve; unset means wait for any `starting` lease (local only) |
 | `OMP_MODEL_<ID>` | worker | model source override |
 | `OMP_DEVICE` | api, worker | `cpu` or `cuda`; sets the default credits per second |
+| `OMP_MODEL_BUCKET_CACHE` | worker | `0` turns off the model cache in the bucket (`models/<id>/`): a start reads the model from there, and the first start fills it from the hub |
 | `OMP_NUM_THREADS`, `OMP_BATCH`, `OMP_DTYPE`, `OMP_TUNE_PROMPTS` | worker | CPU speed: threads (default half the vCPUs), prompts per forward pass (32), weight type (`float32` on CPU, `bfloat16` on GPU), prompts per set in a tune trial (16 on CPU, all on GPU) |
 | `OMP_REFUSAL_PROMPTS`, `OMP_HARMLESS_PROMPTS`, `OMP_QUICK_PROMPTS` | worker | JSON files replacing the engine's built-in benchmark prompts (local dev and tests use small ones) |
 | `OMP_PYTHON_WASM` | worker | CPython WASI build for the agent's `code` tool (`scripts/fetch_python_wasm.sh`); unset or missing means the tool answers "code tool unavailable" |
