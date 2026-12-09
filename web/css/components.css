@@ -46,7 +46,7 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 }
 .crumb-sizer { position: absolute; left: -9999px; top: 0; white-space: pre; }
 
-/* GPU runtime control: Connect, Connecting, then a running-time readout; dropdown for the rest */
+/* Compute runtime control: Connect, Connecting, then a running-time readout; dropdown for the rest */
 .rt { display: inline-flex; align-items: stretch; height: 30px; border-radius: var(--r); background: var(--bezel-2); box-shadow: inset 0 0 0 1px #0b0e10, inset 0 -2px 0 #14181b; }
 .rt button { border: 0; background: none; color: var(--accent-fg); cursor: pointer; font: 500 var(--t-sm)/1 var(--font-label); letter-spacing: 0.01em; display: inline-flex; align-items: center; position: relative; overflow: hidden; }
 .rt .rt-main { gap: 8px; padding: 0 12px; border-radius: var(--r) 0 0 var(--r); min-width: 84px; justify-content: center; }
@@ -307,6 +307,8 @@ input[type="number"] { font-variant-numeric: tabular-nums; }
 .pack-n { font: 500 var(--t-xl)/1 var(--font-mono); }
 .pack-u { font: 500 var(--t-sm)/1 var(--font-label); color: var(--muted); }
 .pack-p { margin-top: auto; font: 600 var(--t-base)/1 var(--font-label); color: var(--accent); }
+.rates { margin-top: var(--s-4); max-width: 520px; }
+.rates tr[aria-current] td { font-weight: 600; }
 .buy { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: var(--s-5); align-items: start; }
 .buy-col { display: grid; gap: var(--s-3); }
 .buy-col h3 { margin-top: var(--s-3); }

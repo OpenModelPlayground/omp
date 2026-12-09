@@ -91,6 +91,7 @@ resource "aws_lambda_function" "api" {
       OMP_ECS_TASK_DEFINITION   = aws_ecs_task_definition.worker.family
       OMP_ECS_CAPACITY_PROVIDER = aws_ecs_capacity_provider.gpu.name
       OMP_MAX_LEASES            = tostring(local.max_leases)
+      OMP_DEVICE                = var.worker_gpu ? "cuda" : "cpu"
       OMP_WEB_ORIGIN            = local.web_url
     }
   }

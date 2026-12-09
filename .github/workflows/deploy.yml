@@ -27,7 +27,6 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_aws_region: ${{ vars.AWS_REGION }}
-      TF_VAR_gpu_instance_type: ${{ vars.GPU_INSTANCE_TYPE }}
     steps:
       - uses: actions/checkout@v7
 

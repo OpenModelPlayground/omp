@@ -11,6 +11,8 @@ main.classList.add('settings');
 /* Credits */
 const balance = h('span.v', '--');
 const left = h('span.v', '--');
+const leftUnit = h('span.u', 'CPU time');
+const rates = h('tbody');
 const packs = h('div.packs');
 const plans = h('div.plans');
 const ledger = h('tbody');
@@ -53,15 +55,16 @@ const SECTIONS = {
     h('h2', { id: 'h-credits' }, 'Credits'),
     h('div.balance',
       h('div.readout.big', { role: 'status', 'aria-label': 'Balance' }, balance, h('span.u', 'credits')),
-      h('div.readout.mid', { title: 'Time left' }, h('span.u', 'GPU time'), left)),
+      h('div.readout.mid', { title: 'Time left' }, leftUnit, left)),
+    h('table.tbl.rates', h('thead', h('tr', h('th', { scope: 'col' }, 'Compute'), h('th.n', { scope: 'col' }, 'Credits / hour'), h('th.n', { scope: 'col' }, 'Price / hour'))), rates),
     h('div.buy',
       h('div.buy-col', h('h3', 'Buy'), packs),
       h('div.buy-col.sub-col', h('h3', 'Subscription'), plans)),
     creditErr,
     h('h3', 'History'),
     h('table.tbl.ledger', h('thead', h('tr', h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Kind'), h('th.n', { scope: 'col' }, 'Credits'))), ledger))],
-  gpu: ['GPU', h('section.set-sec', { 'aria-labelledby': 'h-gpu' },
-    h('h2', { id: 'h-gpu' }, 'GPU'),
+  gpu: ['Compute', h('section.set-sec', { 'aria-labelledby': 'h-gpu' },
+    h('h2', { id: 'h-gpu' }, 'Compute'),
     h('div.keys.idle-row', field('Idle timeout', idle), idleMsg, idleErr))],
   keys: ['API keys', h('section.set-sec', { 'aria-labelledby': 'h-keys' },
     h('h2', { id: 'h-keys' }, 'API keys'),
@@ -124,12 +127,23 @@ function copyKey(text) {
 
 const STATUS = { active: 'Active', canceling: 'Canceling', past_due: 'Past due' };
 
+const deviceName = (d) => (d === 'gpu' ? 'GPU' : 'CPU');
+
 async function loadCredits() {
   try {
     const c = await api.getCredits();
     const n = c.credits ?? c.balance;
     balance.textContent = fmt(n);
     left.textContent = typeof n === 'number' ? duration(n / (c.credits_per_second || 1)) : '--';
+    leftUnit.textContent = `${deviceName(c.device)} time`;
+    clear(rates);
+    for (const r of listOf(c.rates, 'rates')) {
+      const lo = money(r.cents_per_hour_min), hi = money(r.cents_per_hour_max);
+      rates.append(h('tr', { 'data-device': r.device, 'aria-current': r.device === c.device ? 'true' : null },
+        h('td', deviceName(r.device)),
+        h('td.n', fmt(r.credits_per_second * 3600)),
+        h('td.n', lo === hi ? lo : `${lo} to ${hi}`)));
+    }
     clear(packs);
     for (const p of listOf(c.packs, 'packs')) {
       const cents = p.price_cents ?? p.price;
@@ -142,7 +156,7 @@ async function loadCredits() {
       const v = Number(l.credits);
       ledger.append(h('tr',
         h('td.muted', when(l.time || l.created || l.at)),
-        h('td', { purchase: 'Purchase', usage: 'GPU', grant: 'Grant', subscription: 'Subscription' }[l.kind] || l.kind),
+        h('td', { purchase: 'Purchase', usage: 'Usage', grant: 'Grant', subscription: 'Subscription' }[l.kind] || l.kind),
         h('td.n', (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v)))));
     }
   } catch (e) { creditErr.textContent = e.message; }

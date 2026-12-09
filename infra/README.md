@@ -42,9 +42,14 @@ Caveat: the state bucket is the one thing Terraform cannot create for itself. If
 |---|---|---|
 | `aws_region` | `us-east-1` | Where everything runs |
 | `github_repository` | `OpenModelPlayground/omp` | The repository whose `main` branch may deploy |
-| `gpu_instance_type` | none, you must set it | The EC2 machine type for workers |
+| `worker_gpu` | `false` | `true` runs workers on a GPU; `false` runs the model on the CPU |
+| `worker_instance_type` | `r7i.8xlarge` | The EC2 machine type for workers |
 
-Caveat: the unpacked model needs about 53 GB of memory on one GPU. Pick a type with one GPU that large, and check that the region offers it and that your account has quota for it.
+Workers run on the CPU by default, because a GPU needs a quota increase from AWS that the account does not have yet. Resource names still say `gpu`.
+
+- On CPU the model is loaded as 32-bit numbers and takes about 106 GB of memory, so the default machine has 256 GB and 32 vCPUs. `max_leases` is 1 so that one machine fits a 32 vCPU quota for standard instances. Check that quota (Service Quotas, "Running On-Demand Standard instances") before the first experiment.
+- CPU is far slower. Probes and the Instant benchmark are a handful of forward passes and should take minutes. Chat streams slowly. The Full benchmark and Tune run hundreds of generations and may take hours; nothing has been timed on the real model.
+- For a GPU later: set `worker_gpu = true` and a type whose single GPU has at least 53 GB, and raise `max_leases` in `main.tf`.
 
 Everything else that used to be a variable is now a fixed value in the code (see "What was removed").
 
@@ -160,7 +165,7 @@ The deploy workflow reads `api_url`, `region`, `user_pool_client_id` and `cognit
 
 In AWS:
 
-1. An account, and quota for two GPU machines of your chosen type (Service Quotas, "Running On-Demand G and VT instances" or "Running On-Demand P instances", counted in vCPUs).
+1. An account, and quota for one worker machine: 32 vCPUs of "Running On-Demand Standard instances" on CPU, or the G or P quota for your type on GPU.
 2. A state bucket, created once:
 
    ```sh
@@ -185,7 +190,6 @@ In GitHub, these repository variables (no secrets are needed):
 |---|---|
 | `AWS_DEPLOY_ROLE_ARN` | Terraform output `deploy_role_arn` |
 | `AWS_REGION` | Same as `aws_region` |
-| `GPU_INSTANCE_TYPE` | Same as `gpu_instance_type` |
 | `TF_STATE_BUCKET` | The state bucket |
 
 ## How to deploy
@@ -199,12 +203,30 @@ terraform init \
   -backend-config="bucket=<state-bucket>" \
   -backend-config="key=omp/dev/terraform.tfstate" \
   -backend-config="region=us-east-1"
-terraform apply -var gpu_instance_type=<type>
+terraform apply
 terraform output deploy_role_arn
 ```
 
 Then set the GitHub variables and push to `main`. The workflow runs the tests, builds `build/api.zip`, applies Terraform, builds and pushes the worker image, writes `web/config.js` from the outputs and uploads `web/` to Amplify. The site is at the `web_url` output.
 
+## Pricing and margin
+
+A worker second costs the user 1 credit on CPU and 3 credits on GPU. The rates are in `api/omp_api/leases.py` (`RATES`) and the packs and the plan in `api/omp_api/stripe.py`. Settings shows users the price of an hour on each device.
+
+| | CPU (`r7i.8xlarge`) | GPU (`p5.4xlarge`) |
+|---|---|---|
+| AWS price per hour, on demand, us-east-1, with the disk | about $2.14 | about $6.91 |
+| Cost per billed hour, allowing 40% for time AWS bills and the user is not (boot, model load, the 15 minute tail) | about $3.00 | about $9.67 |
+| Credits per hour | 3,600 | 10,800 |
+| Cheapest way to buy (the plan, $17 for 18,000), after Stripe's fee | $3.24 | $9.73 |
+| Dearest way to buy (the small pack, $5 for 3,600), after Stripe's fee | $4.56 | $13.67 |
+
+So every purchase option earns a little over cost on both devices, least on the plan and most on the small pack.
+
+- Caveat: the AWS prices come from third-party price lists, not from an AWS bill. Check them for your region.
+- Caveat: the 40% allowance is an assumption. Short sessions cost more than that: a ten minute session still pays for boot, load and the tail. The 600 free sign-up credits are a pure cost.
+- Caveat: `p5.4xlarge` is the cheapest AWS machine found with one GPU large enough. If you use another, redo the sum and change `RATES`.
+
 ## What it costs when idle
 
-Close to nothing: DynamoDB, Lambda, API Gateway, Cognito and Amplify bill per use; S3 and ECR bill for stored bytes; the secret is about $0.40 a month. The GPU machines are the cost, and only while a lease is running plus the roughly 15 minute tail.
+Close to nothing: DynamoDB, Lambda, API Gateway, Cognito and Amplify bill per use; S3 and ECR bill for stored bytes; the secret is about $0.40 a month. The worker machines are the cost, and only while a lease is running plus the roughly 15 minute tail.

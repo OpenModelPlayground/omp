@@ -48,9 +48,25 @@
    "id": "monthly",
    "name": "Monthly",
    "credits": 18000,
-   "price_cents": 1500,
+   "price_cents": 1700,
    "interval": "month"
   }
  ],
- "subscription": null
+ "subscription": null,
+ "device": "cpu",
+ "credits_per_second": 1,
+ "rates": [
+  {
+   "device": "cpu",
+   "credits_per_second": 1,
+   "cents_per_hour_min": 340,
+   "cents_per_hour_max": 500
+  },
+  {
+   "device": "gpu",
+   "credits_per_second": 3,
+   "cents_per_hour_min": 1020,
+   "cents_per_hour_max": 1500
+  }
+ ]
 }

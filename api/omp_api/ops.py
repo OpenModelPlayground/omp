@@ -97,6 +97,7 @@ def get_me(user):
     p = auth.profile(user)
     out = {"uid": user["uid"]} | {k: p.get(k) for k in ("name", "email", "credits")}
     out |= {"idle_timeout_s": p.get("idle_timeout_s", 300), "created": p.get("created")}
+    out |= {"device": leases.device(), "credits_per_second": leases.per_second()}
     return out | {"lease": leases.summary(leases.current(user["uid"]))}
 
 
@@ -450,6 +451,8 @@ def get_credits(user):
     sub = p.get("subscription")
     sub = {k: sub.get(k) for k in ("plan", "status", "renews")} if sub else None
     out = {"credits": p.get("credits", 0), "packs": stripe.PACKS, "plans": stripe.PLANS}
+    out |= {"device": leases.device(), "credits_per_second": leases.per_second()}
+    out["rates"] = stripe.rates(leases.RATES)
     return out | {"subscription": sub, "ledger": entries}
 
 

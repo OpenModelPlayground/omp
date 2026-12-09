@@ -14,7 +14,7 @@ from .util import ApiError, env, now, secret
 
 log = logging.getLogger(__name__)
 
-# Placeholder prices. One credit is one GPU second.
+# One credit is one CPU second; a GPU second costs more credits (leases.RATES).
 PACKS = [
     {"id": "small", "credits": 3_600, "price_cents": 500},
     {"id": "medium", "credits": 18_000, "price_cents": 2_000},
@@ -25,11 +25,27 @@ PLANS = [
         "id": "monthly",
         "name": "Monthly",
         "credits": 18_000,
-        "price_cents": 1_500,
+        "price_cents": 1_700,
         "interval": "month",
     },
 ]
 PLAN_IDS = {p["id"] for p in PLANS}
+
+
+def rates(per_second):
+    """What an hour on each device costs, at the cheapest and the dearest way to buy credits."""
+    cents = [p["price_cents"] / p["credits"] for p in PACKS + PLANS]
+    return [
+        {
+            "device": d,
+            "credits_per_second": r,
+            "cents_per_hour_min": round(min(cents) * r * 3600),
+            "cents_per_hour_max": round(max(cents) * r * 3600),
+        }
+        for d, r in per_second.items()
+    ]
+
+
 SUB = {"#s": "subscription"}
 SUB_ID = SUB | {"#i": "id"}
 SUBSCRIPTION_EVENTS = (

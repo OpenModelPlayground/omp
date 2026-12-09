@@ -12,6 +12,18 @@ DEAD_AFTER = 120
 # ECS may need minutes to place a GPU task before the worker can write anything.
 STARTING_GRACE = 900
 COUNT = ("LEASES", "COUNT")
+# Credits per second by worker device; prices are set so both earn a little over AWS cost.
+RATES = {"cpu": 1, "gpu": 3}
+
+
+def device():
+    return "gpu" if env("OMP_DEVICE", "cpu").startswith(("cuda", "gpu")) else "cpu"
+
+
+def per_second():
+    return env_int("OMP_CREDITS_PER_SECOND", RATES[device()])
+
+
 PUBLIC = ("lease_id", "status", "created", "ready_at", "billed_until", "last_active")
 PUBLIC += ("ended", "reason", "stop")
 
@@ -176,7 +188,7 @@ def bill(uid, lease_id, billed_until, t=None, rate=None):
     Returns (charged credits, new billed_until, out_of_credits).
     """
     t = t or now()
-    rate = rate or env_int("OMP_CREDITS_PER_SECOND", 1)
+    rate = rate or per_second()
     secs = t - billed_until
     if secs <= 0:
         return 0, billed_until, False

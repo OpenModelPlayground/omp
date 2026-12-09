@@ -41,8 +41,9 @@ class Worker:
         self.tick_every = tick_every
         self.poll = poll
         self.first_job_wait = first_job_wait
-        self.rate = int(os.environ.get("OMP_CREDITS_PER_SECOND") or 1)
         self.device = os.environ.get("OMP_DEVICE") or _default_device()
+        default_rate = 3 if self.device.startswith("cuda") else 1
+        self.rate = int(os.environ.get("OMP_CREDITS_PER_SECOND") or default_rate)
         self.gallery_file = os.environ.get("OMP_GALLERY_FILE") or str(GALLERY)
         self.loader = loader
         self.m = None

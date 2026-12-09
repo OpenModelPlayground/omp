@@ -61,7 +61,7 @@ export function mountFrame(opts = {}) {
     clearTimeout(noticeTimer);
     notice.replaceChildren();
     if (kind === 'credits') notice.append('No credits', h('a', { href: 'settings.html' }, 'Buy'));
-    else if (kind === 'busy') notice.append('GPU busy');
+    else if (kind === 'busy') notice.append('Busy');
     else notice.append(kind);
     noticeTimer = setTimeout(() => notice.replaceChildren(), 10000);
   }
