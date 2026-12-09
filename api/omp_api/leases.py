@@ -25,7 +25,7 @@ def per_second():
 
 
 PUBLIC = ("lease_id", "status", "created", "ready_at", "billed_until", "last_active")
-PUBLIC += ("ended", "reason", "stop")
+PUBLIC += ("ended", "reason", "stop", "stage")
 
 
 def summary(lease):

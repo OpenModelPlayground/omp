@@ -21,26 +21,34 @@ def root() -> Path:
     return Path(os.environ.get("OMP_MODEL_CACHE") or Path(home) / "omp-models")
 
 
-def keys(store, prefix: str) -> list[str]:
-    out, token = [], None
+def keys(store, prefix: str) -> dict[str, int]:
+    """Key to size for everything under the prefix."""
+    out, token = {}, None
     while True:
         kw = {"ContinuationToken": token} if token else {}
         r = store.s3.list_objects_v2(Bucket=store.bucket, Prefix=prefix, **kw)
-        out += [o["Key"] for o in r.get("Contents", [])]
+        out |= {o["Key"]: o["Size"] for o in r.get("Contents", [])}
         token = r.get("NextContinuationToken")
         if not token:
             return out
 
 
-def pull(store, prefix: str, to: Path) -> bool:
+def pull(store, prefix: str, to: Path, on_bytes=None) -> bool:
     found = keys(store, prefix)
     if prefix + MARK not in found:
         return False
+    total, done, lock = sum(found.values()), [0], threading.Lock()
+
+    def count(n):
+        with lock:
+            done[0] += n
+        if on_bytes:
+            on_bytes(done[0], total)
 
     def one(key):
         path = to / key.removeprefix(prefix)
         path.parent.mkdir(parents=True, exist_ok=True)
-        store.s3.download_file(store.bucket, key, str(path), Config=CONFIG)
+        store.s3.download_file(store.bucket, key, str(path), Config=CONFIG, Callback=count)
 
     with ThreadPoolExecutor(FILES) as pool:
         list(pool.map(one, [k for k in found if not k.endswith(("/", MARK))]))
@@ -65,7 +73,7 @@ def push(store, prefix: str, path: Path) -> None:
         log.exception("could not cache %s", prefix)
 
 
-def fetch(store, model_id: str, hub) -> str:
+def fetch(store, model_id: str, hub, on_bytes=None) -> str:
     """A local folder for the model: from the bucket if it is there, else from the hub, after
     which the bucket is filled in the background."""
     prefix = f"models/{model_id}/"
@@ -73,7 +81,7 @@ def fetch(store, model_id: str, hub) -> str:
     if (to / MARK).exists():
         return str(to)
     try:
-        if pull(store, prefix, to):
+        if pull(store, prefix, to, on_bytes):
             log.info("%s read from the bucket", model_id)
             return str(to)
     except Exception:

@@ -31,7 +31,9 @@ def test_bucket_cache(store, tmp_path, monkeypatch):
 
     # a second worker reads the bucket and never asks the hub
     monkeypatch.setenv("OMP_MODEL_CACHE", str(tmp_path / "b"))
-    got = Path(cache.fetch(store, "m-test", hub))
+    seen = []
+    got = Path(cache.fetch(store, "m-test", hub, lambda done, total: seen.append((done, total))))
+    assert seen and seen[-1][0] == seen[-1][1] > 4096
     assert got == tmp_path / "b" / "m-test" and tree(got) == tree(src) and calls == ["m-test"]
     # and the same worker reuses its folder
     store.s3.delete_object(Bucket=store.bucket, Key=f"models/m-test/{cache.MARK}")

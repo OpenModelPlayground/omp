@@ -18,6 +18,14 @@ export function leaseState(lease) {
 }
 
 // opts: { status, refresh(), notice(kind) }
+// What a starting worker reports: nothing until its machine is up, then download and load.
+export function stageLabel(stage) {
+  const [name, pct] = String(stage || '').split(':');
+  if (name === 'download') return pct ? `Model ${pct}%` : 'Model';
+  if (name === 'load') return 'Loading';
+  return 'Machine';
+}
+
 export function runtimeControl({ status, refresh, notice }) {
   const label = h('span.rt-label');
   const time = h('span.rt-time');
@@ -77,11 +85,17 @@ export function runtimeControl({ status, refresh, notice }) {
       main.setAttribute('aria-label', 'Connect');
       main.removeAttribute('aria-haspopup');
     } else if (st === 'starting') {
-      label.textContent = 'Connecting';
-      time.textContent = '';
       main.setAttribute('aria-busy', 'true');
-      main.setAttribute('aria-label', 'Connecting');
       main.setAttribute('aria-haspopup', 'dialog');
+      const from = toMs(status.lease?.created) || Date.now();
+      const upd = () => {
+        label.textContent = stageLabel(status.lease?.stage);
+        time.textContent = duration((Date.now() - from) / 1000);
+        main.setAttribute('aria-label', `Connecting, ${label.textContent} ${time.textContent}`);
+        if (pop) fill();
+      };
+      upd();
+      tick = setInterval(upd, 1000);
     } else {
       label.textContent = device();
       main.removeAttribute('aria-busy');
@@ -112,7 +126,7 @@ export function runtimeControl({ status, refresh, notice }) {
     const st = leaseState(status.lease);
     const c = credits();
     const r = rate();
-    rows.state.textContent = { off: 'Off', starting: 'Starting', ready: 'Ready' }[st];
+    rows.state.textContent = { off: 'Off', starting: { Machine: 'Starting machine', Loading: 'Loading model' }[stageLabel(status.lease?.stage)] || stageLabel(status.lease?.stage).replace('Model', 'Downloading model'), ready: 'Ready' }[st];
     rows.time.textContent = st === 'ready' ? duration((Date.now() - since()) / 1000) : '--';
     rows.credits.textContent = fmt(typeof c === 'number' ? c : null);
     rows.rate.textContent = `${fmt(r * 3600)} / h`;

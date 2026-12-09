@@ -493,6 +493,8 @@ test('project bench tune evals export', async (size) => {
   await page.click('.edits-list .srow:nth-child(1) .row-main');
   await page.click('.editor [data-k="tune"]');
   await page.waitForSelector('.tune-chart .chart');
+  await page.waitForSelector('.tune-head .tune-stage', { timeout: 5000 });
+  check('tune shows its stage and clock', /Queued|Preparing|Baseline|Running/.test(await page.textContent('.tune-head')) && /elapsed\s*\d+:\d\d/.test(await page.textContent('.tune-head')));
   await page.waitForFunction(() => document.querySelectorAll('.trials tbody tr').length >= 16, null, { timeout: 10000 });
   await shot(page, 'ide-tune');
   await page.click('.trials tbody tr:first-child .key');

@@ -22,23 +22,32 @@ def _sampler(method: str, trials: int, seed: int | None):
 
 
 def _params(trial, layers: int) -> dict:
-    """A fixed search space (QMC and multivariate TPE need one), mapped to edit fields:
-    two layer ends sorted into a range, the peak as a fraction of it, -1 for each layer's own
-    direction."""
-    strength = trial.suggest_float("strength", 0.0, 2.0)
-    a = trial.suggest_int("a", 0, layers - 1)
-    b = trial.suggest_int("b", 0, layers - 1)
+    """A fixed search space (QMC and multivariate TPE need one), mapped to edit fields. It is
+    kept to settings that change the model: a range that starts in the lower half of the layers
+    and ends in the upper half, a strength of at least 0.5, and either each layer's own
+    direction or one from the middle third, where a probe separates best."""
+    half = max(1, layers // 2)
+    strength = trial.suggest_float("strength", 0.5, 2.0)
+    lo = trial.suggest_int("lo", 0, half - 1)
+    hi = trial.suggest_int("hi", half, layers - 1)
     at = trial.suggest_float("peak_at", 0.0, 1.0)
-    source = trial.suggest_int("source", -1, layers - 1)
+    own = trial.suggest_int("own", 0, 1)
+    source = trial.suggest_int("source", layers // 3, max(layers // 3, 2 * layers // 3))
     mlp = trial.suggest_int("mlp", 0, 1)
-    lo, hi = min(a, b), max(a, b)
     return {
         "strength": round(strength, 4),
         "layers": [lo, hi],
         "peak": lo + round(at * (hi - lo)),
-        "source_layer": "own" if source < 0 else source,
+        "source_layer": "own" if own else source,
         "targets": ["attn", "mlp"] if mlp else ["attn"],
     }
+
+
+def _first(layers: int) -> dict:
+    """The first trial: a strong, wide edit with each layer's own direction, as a reference."""
+    half = max(1, layers // 2)
+    start = {"strength": 1.5, "lo": min(layers // 6, half - 1), "hi": max(half, 2 * layers // 3)}
+    return start | {"peak_at": 0.5, "own": 1, "source": layers // 2, "mlp": 1}
 
 
 def edited(edit: dict, params: dict) -> dict:
@@ -96,6 +105,7 @@ def tune(
     study = optuna.create_study(
         directions=["minimize", "minimize"], sampler=_sampler(method, trials, seed)
     )
+    study.enqueue_trial(_first(m.num_layers))
     done: list[dict] = []
     # Edits before the tuned one (a merge above all) are applied once; each trial starts from there.
     m.apply({**doc, "edit": doc["edit"][:index]}, directions)

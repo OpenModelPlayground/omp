@@ -65,6 +65,7 @@ class Worker:
     def reset_lease(self, uid, lease_id):
         self.uid, self.lease_id = uid, lease_id
         self.ready = False
+        self.stage = None
         self.reason = None
         self.busy = False
         self.charged = 0
@@ -142,9 +143,8 @@ class Worker:
         """Keep a starting lease alive while the model loads."""
         cond = "lease_id = :lid AND #s = :st"
         vals = {":lid": self.lease_id, ":st": "starting"}
-        ok = self.store.set(
-            *self.lease_key(), {"last_active": self.now()}, cond, {"#s": "status"}, vals
-        )
+        fields = {"last_active": self.now()} | ({"stage": self.stage} if self.stage else {})
+        ok = self.store.set(*self.lease_key(), fields, cond, {"#s": "status"}, vals)
         if not ok:
             self.reason = self.reason or "gone"
 
@@ -159,6 +159,25 @@ class Worker:
         with self.lock:
             self.ready, self.billed_until, self.last_job_end = True, t, t
         log.info("lease %s ready", self.lease_id)
+
+    def set_stage(self, stage: str, write: bool = True) -> None:
+        """What a starting worker is doing, shown on the page: `download`, `download:NN`, `load`."""
+        if self.lease_id is None or self.ready or stage == self.stage:
+            return
+        self.stage = stage
+        if write:
+            self.touch()
+
+    def fetch(self, model_id: str, hub) -> str:
+        self.set_stage("download")
+
+        def on_bytes(done, total):
+            if total:
+                self.set_stage(f"download:{min(99, done * 100 // total)}", write=False)
+
+        path = cache.fetch(self.store, model_id, hub, on_bytes)
+        self.set_stage("load")
+        return path
 
     def tick_loop(self) -> None:
         while not self.ended.wait(self.tick_every):
@@ -312,6 +331,7 @@ class Worker:
             _empty_cache()
         log.info("loading %s on %s", model_id, self.device)
         _threads(self.device)
+        self.set_stage("load")
         if self.loader:
             self.m = self.loader(model_id, self.device)
         else:
@@ -319,7 +339,7 @@ class Worker:
             from omp_engine import model as engine_model
 
             if os.environ.get("OMP_MODEL_BUCKET_CACHE", "1") != "0":
-                engine_model.resolver = lambda mid: cache.fetch(self.store, mid, engine_model.hub)
+                engine_model.resolver = lambda mid: self.fetch(mid, engine_model.hub)
             self.m = Model.load(model_id, device=self.device)
         self.applied = jobs.BASE
         return self.m
