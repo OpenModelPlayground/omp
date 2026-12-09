@@ -119,7 +119,7 @@ test('signup', async (size) => {
   await shot(page, 'signup');
   await page.fill('#name', 'Nell');
   await page.fill('#email', 'new@example.org');
-  await page.fill('#password', 'pw123456!');
+  await page.fill('#password', 'pw-1234567890!');
   await page.click('#f1 button[type=submit]');
   await page.waitForSelector('#f2:not([hidden])');
   await page.fill('#code', '000000');
@@ -143,7 +143,7 @@ test('reset', async (size) => {
   await page.click('#f1 button[type=submit]');
   await page.waitForSelector('#f2:not([hidden])');
   await page.fill('#code', '123456');
-  await page.fill('#password', 'new-pass-99');
+  await page.fill('#password', 'new-password-99');
   await shot(page, 'reset-code');
   await Promise.all([page.waitForURL(/index\.html/), page.click('#f2 button[type=submit]')]);
   check('reset done', true);
@@ -307,7 +307,7 @@ test('profile', async (size) => {
   await page.waitForFunction(() => document.querySelector('.ok')?.textContent === 'Saved');
   check('name saved', st.me.name === 'Ada K');
   await page.fill('#old-pw', 'wrong');
-  await page.fill('#new-pw', 'longenough1');
+  await page.fill('#new-pw', 'longenough-123');
   await page.click('text=Change password');
   await page.waitForSelector('form:nth-of-type(2) .err:not(:empty)');
   check('wrong password inline', /Wrong email or password/.test(await page.textContent('form:nth-of-type(2) .err')));

@@ -45,7 +45,7 @@ const email = h('input', { id: 'email', type: 'email', disabled: true });
 const nameMsg = h('span.ok', { role: 'status' });
 const nameErr = h('p.err', { role: 'alert' });
 const oldPw = h('input', { id: 'old-pw', type: 'password', autocomplete: 'current-password', required: true });
-const newPw = h('input', { id: 'new-pw', type: 'password', autocomplete: 'new-password', required: true, minLength: 8 });
+const newPw = h('input', { id: 'new-pw', type: 'password', autocomplete: 'new-password', required: true, minLength: 12 });
 const pwMsg = h('span.ok', { role: 'status' });
 const pwErr = h('p.err', { role: 'alert' });
 const delDialog = buildDeleteDialog();
@@ -277,8 +277,8 @@ async function saveName(ev) {
 async function savePw(ev) {
   ev.preventDefault();
   pwErr.textContent = '';
-  if (!oldPw.value || newPw.value.length < 8) {
-    pwErr.textContent = newPw.value && newPw.value.length < 8 ? 'At least 8 characters' : 'Required';
+  if (!oldPw.value || newPw.value.length < 12) {
+    pwErr.textContent = newPw.value && newPw.value.length < 12 ? 'At least 12 characters' : 'Required';
     return;
   }
   await busy(ev.target.querySelector('[type=submit]'), async () => {

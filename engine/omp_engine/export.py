@@ -121,5 +121,9 @@ def materialize(base_dir, export_dir, out_dir) -> None:
     (out / "model.safetensors.index.json").write_text(json.dumps(index, indent=2) + "\n")
     shutil.copyfile(export_dir / "config.json", out / "config.json")
     for f in base_dir.iterdir():
-        if f.is_file() and f.suffix != ".safetensors" and f.name not in _SKIP:
+        if f.name in _SKIP or f.name.startswith("."):
+            continue
+        if f.is_dir():
+            shutil.copytree(f, out / f.name, dirs_exist_ok=True)
+        elif f.suffix != ".safetensors":
             shutil.copyfile(f, out / f.name)

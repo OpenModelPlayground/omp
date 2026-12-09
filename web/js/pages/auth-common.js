@@ -18,7 +18,7 @@ export function onSubmit(form, errEl, fn) {
     if (bad) {
       bad.setAttribute('aria-invalid', 'true');
       bad.focus();
-      errEl.textContent = bad.validity.typeMismatch ? 'Check the email' : bad.validity.tooShort ? 'At least 8 characters' : 'Required';
+      errEl.textContent = bad.validity.typeMismatch ? 'Check the email' : bad.validity.tooShort ? 'At least 12 characters' : 'Required';
       return;
     }
     const btn = form.querySelector('[type=submit]');
