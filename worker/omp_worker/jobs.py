@@ -305,6 +305,7 @@ def tune(ctx: Context, data: dict) -> dict:
         on_trial=lambda trials: ctx.progress({"trials": trials}),
         should_stop=ctx.should_stop,
     )
+    ctx.progress({"trials": r["trials"]}, force=True)
     ctx.w.applied = fp
     return r
 
