@@ -148,8 +148,8 @@ export function mountBottom(el, ctx) {
           body.append(h('tr', { class: [front.has(i) ? 'front' : '', i === t.chosen ? 'chosen' : ''].join(' ') },
             h('td.n', h('span.mk', { 'aria-label': front.has(i) ? 'front' : null }), String(i + 1)),
             h('td.params', Object.entries(tr.params || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('-') : fmt(v)}`).join('  ')),
-            h('td.n', fmt(tr.refusal)),
-            h('td.n', fmt(tr.drift)),
+            h('td.n', fmt(tr.refusal, 3)),
+            h('td.n', fmt(tr.drift, 4)),
             h('td.act', key(i === t.chosen ? 'Used' : 'Use', () => ctx.tune.choose(i), 'text', { disabled: !edit }))));
         }
       },
