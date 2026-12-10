@@ -46,6 +46,7 @@ class Context:
             self.store.set(self.job["PK"], self.job["SK"], {"progress": data})
 
     def should_stop(self, fresh: bool = False) -> bool:
+        self.w.check_stop()
         if self.w.reason is not None:
             return True
         t = time.monotonic()

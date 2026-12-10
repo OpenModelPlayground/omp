@@ -4,6 +4,7 @@ import * as api from '../api.js';
 import { h, icon, fmt } from '../ui.js';
 
 export const BUILTIN = ['instant', 'quick', 'full'];
+export const GRACE_MS = 400;
 export const keyOf = (b) => (b.builtin || BUILTIN.includes(b.id) ? b.id : `custom:${b.id}`);
 
 // Normalise GET /results into {key: result}.
@@ -82,6 +83,8 @@ export function createResults(ctx) {
   let original = {};
   const fetched = new Set();
   const running = new Map(); // key -> fraction | null
+  const runs = new Map(); // key -> {stopped, jobs}
+  let allId = 0;
   const subs = new Set();
   const errors = {};
   const emit = () => { for (const fn of subs) fn(); };
@@ -105,24 +108,44 @@ export function createResults(ctx) {
   async function run(key) {
     if (running.has(key)) return;
     const [tier, benchId] = key.startsWith('custom:') ? ['custom', key.slice(7)] : [key, null];
+    const me = { stopped: false, jobs: [], at: Date.now() };
+    const stopped = () => Object.assign(new Error('Cancelled'), { cancelled: true });
+    runs.set(key, me);
     running.set(key, null);
     delete errors[key];
     emit();
+    const start = async (input, opts) => {
+      const j = await ctx.jobs.start('bench', input, opts);
+      me.jobs.push(j);
+      if (me.stopped) j.cancel();
+      return j.promise;
+    };
     try {
       if (benchId) await store.flushBench?.(benchId);
       const toml = await store.flush();
+      if (me.stopped) throw stopped();
       const fp = store.get().project.fp;
       const input = (s) => ({ tier, toml: s, ...(benchId ? { bench_id: benchId } : {}) });
-      const onProgress = (s) => { const f = ctx.jobs.fraction(s); if (f != null) { running.set(key, f); emit(); } };
-      const jobs = [ctx.jobs.run('bench', input(toml), { onProgress }).then((r) => { (cache[fp] ||= {})[key] = r; })];
-      if (!original[key] || benchId) jobs.push(ctx.jobs.run('bench', input(''), {}).then((r) => { original[key] = r; }));
+      const onProgress = (s) => { const f = ctx.jobs.fraction(s); if (f != null && !me.stopped) { running.set(key, f); emit(); } };
+      const jobs = [start(input(toml), { onProgress }).then((r) => { (cache[fp] ||= {})[key] = r; })];
+      if (!original[key] || benchId) jobs.push(start(input(''), {}).then((r) => { original[key] = r; }));
       await Promise.all(jobs);
     } catch (e) {
       if (!e.cancelled) errors[key] = e.message;
     } finally {
+      runs.delete(key);
       running.delete(key);
       emit();
     }
+  }
+
+  function stop(key) {
+    const me = runs.get(key);
+    // the second click of a double click on Run is not a Stop
+    if (!me || Date.now() - me.at < GRACE_MS) return;
+    allId++;
+    me.stopped = true;
+    for (const j of me.jobs) j.cancel();
   }
 
   function list(state = store.get()) {
@@ -132,12 +155,17 @@ export function createResults(ctx) {
   }
 
   async function runAll() {
-    for (const b of list()) await run(b.key);
+    const id = ++allId;
+    for (const b of list()) {
+      if (id !== allId) break;
+      await run(b.key);
+    }
   }
 
   return {
     sync,
     run,
+    stop,
     runAll,
     list,
     get(key) {
@@ -190,10 +218,10 @@ export function benchGroup(results, b, opts = {}) {
 }
 
 export function runKey(results, b, r) {
-  const k = h('button.key', { type: 'button', 'data-tier': b.key, onclick: () => results.run(b.key) }, icon('run'), 'Run');
+  const k = h('button.key', { type: 'button', 'data-tier': b.key, onclick: () => (r.running ? results.stop(b.key) : results.run(b.key)) },
+    icon(r.running ? 'stop' : 'run'), r.running ? 'Stop' : 'Run');
   if (r.running) {
     k.setAttribute('aria-busy', 'true');
-    k.disabled = true;
     if (r.fraction != null) k.style.setProperty('--p', Math.max(0.02, Math.min(1, r.fraction)));
   }
   return k;

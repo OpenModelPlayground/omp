@@ -1,6 +1,7 @@
 // Evals: prompts kept for the project, each read as the original reply beside
 // the edited one. Replies go stale when the edits change and are run again.
 import { h, icon, iconKey, clear } from '../ui.js';
+import { GRACE_MS } from './results.js';
 
 const RERUN_MS = 800;
 const STEPS = 5; // shading steps each way
@@ -154,7 +155,7 @@ export function mountEvals(pane, ctx) {
     } catch { /* storage full or blocked */ }
   };
 
-  const runKey = h('button.key.ev-run', { type: 'button', 'data-k': 'ev-run', onclick: () => (running() ? stop() : runAll()) }, icon('run'), h('span', 'Run'));
+  const runKey = h('button.key.ev-run', { type: 'button', 'data-k': 'ev-run', onclick: () => (running() ? Date.now() - startedAt > GRACE_MS && stop() : runAll()) }, icon('run'), h('span', 'Run'));
   const head = h('div.ev-head',
     h('span.ev-h', 'Prompt'),
     h('span.ev-h', 'Original'),
@@ -173,6 +174,7 @@ export function mountEvals(pane, ctx) {
   let queue = [];
   let cur = null; // {e, job, fresh}
   let runId = 0;
+  let startedAt = 0;
   let timer = null;
   const views = new Map(); // entry -> row parts
 
@@ -213,6 +215,7 @@ export function mountEvals(pane, ctx) {
   }
 
   function runAll() {
+    startedAt = Date.now();
     clearTimeout(timer);
     enqueue(list.slice());
   }

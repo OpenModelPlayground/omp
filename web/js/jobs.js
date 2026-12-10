@@ -2,6 +2,15 @@ import * as api from './api.js';
 
 const POLL_MS = 1000;
 
+// Jobs whose result only this page can show. One left from before a reload has nobody
+// to show it to, and would hold the worker, so it is cancelled.
+const ORPHANS = new Set(['tune', 'chat', 'agent', 'humps']);
+const LIVE_KEY = 'omp.jobs';
+const live = () => { try { return JSON.parse(sessionStorage.getItem(LIVE_KEY)) || []; } catch { return []; } };
+const keep = (ids) => { try { sessionStorage.setItem(LIVE_KEY, JSON.stringify(ids)); } catch { /* storage blocked */ } };
+for (const id of live()) api.cancelJob(id).catch(() => {});
+keep([]);
+
 // Start a job and poll it. Returns {id, kind, promise, cancel(), state}.
 // onProgress(state) is called on every poll; state = {status, progress, result, error}.
 export async function start(pid, kind, input, { onProgress } = {}) {
@@ -20,6 +29,7 @@ export async function start(pid, kind, input, { onProgress } = {}) {
   const id = r.job_id;
   const job = { id, kind, state: { status: r.status || 'queued', progress: r.progress || null }, cancelled: false };
   window.dispatchEvent(new CustomEvent('omp:job', { detail: { id, kind } }));
+  if (ORPHANS.has(kind)) keep([...live(), id]);
 
   const cancelled = () => Object.assign(new Error('Cancelled'), { cancelled: true });
   job.promise = new Promise((resolve, reject) => {
@@ -42,6 +52,7 @@ export async function start(pid, kind, input, { onProgress } = {}) {
     job.timer = setTimeout(tick, Math.min(POLL_MS, 400));
   });
   job.promise.catch(() => {}); // a cancelled job nobody waits on is not an error
+  job.promise.finally(() => keep(live().filter((x) => x !== id))).catch(() => {});
 
   job.cancel = async () => {
     job.cancelled = true;

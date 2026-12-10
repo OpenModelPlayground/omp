@@ -54,7 +54,7 @@ export function mountFrame(opts = {}) {
       render();
     } catch { /* keep last state */ }
     const st = leaseState(status.lease);
-    timer = setTimeout(poll, st === 'starting' ? 3000 : st === 'ready' ? 10000 : 30000);
+    timer = setTimeout(poll, st === 'starting' || st === 'stopping' ? 3000 : st === 'ready' ? 10000 : 30000);
   }
 
   function showNotice(kind) {

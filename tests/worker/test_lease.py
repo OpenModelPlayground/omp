@@ -209,3 +209,25 @@ def test_hf_token_from_secret(store, monkeypatch):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     fake_worker(store, Clock()).hf_token()
     assert os.environ["HF_TOKEN"] == "hf_test"
+
+
+def test_stop_flag_does_not_wait_for_the_tick(store):
+    env = Env(store)
+    env.lease()
+    w = Worker(
+        store=store,
+        tick_every=60,
+        poll=0.02,
+        first_job_wait=0,
+        loader=lambda i, d: SimpleNamespace(id=i),
+    )
+    t = threading.Thread(target=w.serve, args=(env.uid, env.lease_id), daemon=True)
+    t.start()
+    deadline = time.time() + 20
+    while env.lease_item()["status"] != "ready" and time.time() < deadline:
+        time.sleep(0.05)
+    asked = time.time()
+    store.set(f"USER#{env.uid}", "LEASE", {"stop": True})
+    t.join(70)
+    assert env.lease_item()["reason"] == "stopped"
+    assert time.time() - asked < 5

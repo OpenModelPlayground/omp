@@ -110,7 +110,8 @@ export function createStore(pid) {
       case 'expert':
         return { type, on: true, layers: [12, 12], experts: [0], mode: 'mute', amount: 1 };
       case 'structure':
-        return { type, on: true, loop_passes: m.loop.passes, loop_range: [m.loop.start, m.loop.end], experts_per_token: m.expertsPerToken };
+        // the trained structure would change nothing, so a new edit starts one pass short
+        return { type, on: true, loop_passes: Math.max(1, m.loop.passes - 1) };
       case 'merge': {
         const other = ['caveling-2-mini', 'inkling-2-mini'].find((x) => x !== state.project?.model) || 'caveling-2-mini';
         return { type, on: true, with: other, ratio: 0.3 };

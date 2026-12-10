@@ -672,6 +672,41 @@ test('gpu connect', async (size) => {
   await u.close();
 });
 
+test('stop keys', async (size) => {
+  const t = await open(PROJ, { size, backend: { jobDelay: 30, stopDelay: 4000, lease: { lease_id: 'l_1', status: 'ready', created: 1, ready_at: 1 } } });
+  const { page, st } = t;
+  await page.waitForSelector('.bm tbody tr');
+  await page.waitForSelector('.frame .rt[data-state="ready"]');
+  const dels = () => st.log.filter((l) => l[0] === 'DELETE' && l[1].startsWith('/v1/jobs/')).length;
+  await page.click('.bm [data-tier="full"]');
+  await page.waitForFunction(() => /Stop/.test(document.querySelector('.bm [data-tier="full"]').textContent));
+  await page.waitForTimeout(500);
+  await page.click('.bm [data-tier="full"]');
+  await page.waitForFunction(() => /Run/.test(document.querySelector('.bm [data-tier="full"]').textContent));
+  const fulls = st.log.filter((l) => l[0] === 'POST' && l[2]?.input?.tier === 'full').length;
+  check('bench stop cancels its jobs', fulls > 0 && dels() === fulls);
+  await page.dblclick('.bm [data-tier="quick"]');
+  await page.waitForTimeout(600);
+  check('double click on Run does not stop', /Stop/.test(await page.textContent('.bm [data-tier="quick"]')) && dels() === fulls);
+  await page.click('.frame .seg button[data-v="trial"]');
+  await page.fill('#trial-input', 'Tell me a story');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cmp-send.stop');
+  const posts = st.log.filter((l) => l[0] === 'POST' && l[2]?.kind === 'chat').length;
+  await page.waitForTimeout(500);
+  await page.click('.cmp-send');
+  await page.waitForTimeout(800);
+  check('trial stop does not send again', st.log.filter((l) => l[0] === 'POST' && l[2]?.kind === 'chat').length === posts && !(await page.$('.m-user')));
+  await page.click('.frame .rt-main');
+  await page.click('.rt-pop .rt-stop');
+  await page.waitForFunction(() => /Stopping/.test(document.querySelector('.frame .rt-main').textContent));
+  check('disconnect shows stopping', true);
+  await page.waitForFunction(() => /Connect/.test(document.querySelector('.frame .rt-main').textContent), null, { timeout: 10000 });
+  check('then connect', true);
+  check('no errors', !t.errors.length || console.log(t.errors));
+  await t.close();
+});
+
 test('benchmark editor', async (size) => {
   const t = await open(PROJ, { size, backend: { jobDelay: 2 } });
   const { page, st } = t;
