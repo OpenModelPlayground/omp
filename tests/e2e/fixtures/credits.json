@@ -4,17 +4,17 @@
   {
    "id": "small",
    "credits": 3600,
-   "price_cents": 500
+   "price_cents": 42069
   },
   {
    "id": "medium",
    "credits": 18000,
-   "price_cents": 2000
+   "price_cents": 420690
   },
   {
    "id": "large",
    "credits": 72000,
-   "price_cents": 7000
+   "price_cents": 4206900
   }
  ],
  "ledger": [
@@ -48,7 +48,7 @@
    "id": "monthly",
    "name": "Monthly",
    "credits": 18000,
-   "price_cents": 1700,
+   "price_cents": 6742069,
    "interval": "month"
   }
  ],
@@ -59,14 +59,14 @@
   {
    "device": "cpu",
    "credits_per_second": 2,
-   "cents_per_hour_min": 680,
-   "cents_per_hour_max": 1000
+   "cents_per_hour_min": 84138,
+   "cents_per_hour_max": 2696828
   },
   {
    "device": "gpu",
    "credits_per_second": 3,
-   "cents_per_hour_min": 1020,
-   "cents_per_hour_max": 1500
+   "cents_per_hour_min": 126207,
+   "cents_per_hour_max": 4045241
   }
  ]
 }

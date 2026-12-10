@@ -24,37 +24,41 @@ def _sampler(method: str, trials: int, seed: int | None):
 def _params(trial, layers: int) -> dict:
     """A fixed search space (QMC and multivariate TPE need one), mapped to edit fields. It is
     kept to settings that change the model: a range that starts in the lower half of the layers
-    and ends in the upper half, a strength of at least 0.5, and either each layer's own
-    direction or one from the middle third, where a probe separates best."""
+    and ends in the upper half, a strength of at least 0.5, either each layer's own
+    direction or one from the middle third, where a probe separates best, and either the same
+    weight on every layer or a tent with a peak."""
     half = max(1, layers // 2)
     strength = trial.suggest_float("strength", 0.5, 2.0)
     lo = trial.suggest_int("lo", 0, half - 1)
     hi = trial.suggest_int("hi", half, layers - 1)
     at = trial.suggest_float("peak_at", 0.0, 1.0)
+    flat = trial.suggest_int("flat", 0, 1)
     own = trial.suggest_int("own", 0, 1)
     source = trial.suggest_int("source", layers // 3, max(layers // 3, 2 * layers // 3))
     mlp = trial.suggest_int("mlp", 0, 1)
     return {
         "strength": round(strength, 4),
         "layers": [lo, hi],
-        "peak": lo + round(at * (hi - lo)),
+        "peak": "none" if flat else lo + round(at * (hi - lo)),
         "source_layer": "own" if own else source,
         "targets": ["attn", "mlp"] if mlp else ["attn"],
     }
 
 
 def _first(layers: int) -> dict:
-    """The first trial: a strong, wide edit with each layer's own direction, as a reference."""
+    """The first trial: full strength on every layer of a wide range, each with its own
+    direction. This is what a careful hand-set edit looks like, so a tune never does worse."""
     half = max(1, layers // 2)
-    start = {"strength": 1.5, "lo": min(layers // 6, half - 1), "hi": max(half, 2 * layers // 3)}
-    return start | {"peak_at": 0.5, "own": 1, "source": layers // 2, "mlp": 1}
+    start = {"strength": 1.0, "lo": min(layers // 6, half - 1), "hi": max(half, 7 * layers // 12)}
+    return start | {"peak_at": 0.5, "flat": 1, "own": 1, "source": layers // 2, "mlp": 1}
 
 
 def edited(edit: dict, params: dict) -> dict:
     out = {k: v for k, v in edit.items() if k not in ("peak", "source_layer")}
-    out |= {k: v for k, v in params.items() if k != "source_layer"}
-    if params["source_layer"] != "own":
-        out["source_layer"] = params["source_layer"]
+    out |= {k: v for k, v in params.items() if k not in ("peak", "source_layer")}
+    for k in ("peak", "source_layer"):
+        if isinstance(params[k], int):
+            out[k] = params[k]
     return out
 
 

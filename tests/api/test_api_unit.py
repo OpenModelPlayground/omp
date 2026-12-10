@@ -238,7 +238,7 @@ def test_checkout_against_a_local_fake_stripe(monkeypatch):
         assert headers["Content-Type"] == "application/x-www-form-urlencoded"
         assert form["mode"] == "payment"
         assert form["metadata[uid]"] == "user-1" and form["metadata[credits]"] == "18000"
-        assert form["line_items[0][price_data][unit_amount]"] == "2000"
+        assert form["line_items[0][price_data][unit_amount]"] == "420690"
         assert form["success_url"].startswith("https://app.example/settings.html")
         monkeypatch.setattr(stripe, "secret", lambda name: "sk_wrong")
         with pytest.raises(ApiError) as err:

@@ -141,7 +141,10 @@ const ctx = {
       const t = store.get().tune;
       const tr = t?.trials?.[i];
       if (!tr || !store.get().edits.some((e) => e.id === t.editId)) return;
-      store.updateEdit(t.editId, ui.clone(tr.params || {}));
+      const params = ui.clone(tr.params || {});
+      // a trial with each layer's own direction, or the same weight on every layer, clears the field
+      for (const k of ['source_layer', 'peak']) if (typeof params[k] !== 'number') params[k] = undefined;
+      store.updateEdit(t.editId, params);
       store.set({ tune: { ...store.get().tune, chosen: i } });
     },
   },

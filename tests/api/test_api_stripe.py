@@ -44,7 +44,7 @@ def test_checkout_calls_stripe(emu, user):
     assert form["mode"] == "payment"
     assert form["metadata[uid]"] == user.uid
     assert form["metadata[credits]"] == "3600"
-    assert form["line_items[0][price_data][unit_amount]"] == "500"
+    assert form["line_items[0][price_data][unit_amount]"] == "42069"
     assert form["line_items[0][price_data][currency]"] == "usd"
     assert form["success_url"].startswith(emu["web_origin"] + "/settings.html")
     assert form["cancel_url"].startswith(emu["web_origin"] + "/settings.html")
@@ -138,22 +138,22 @@ def stored_form(emu, url, folder):
 def test_plan_checkout_and_validation(emu, user):
     credits = user.api.get("/v1/credits").body
     assert credits["plans"] == [
-        {"id": "monthly", "name": "Monthly", "credits": 18000, "price_cents": 1700}
+        {"id": "monthly", "name": "Monthly", "credits": 18000, "price_cents": 6742069}
         | {"interval": "month"}
     ]
     assert credits["subscription"] is None
     assert (credits["device"], credits["credits_per_second"]) == ("cpu", 1)
     assert credits["rates"] == [
         {"device": "cpu", "credits_per_second": 2}
-        | {"cents_per_hour_min": 680, "cents_per_hour_max": 1000},
+        | {"cents_per_hour_min": 84138, "cents_per_hour_max": 2696828},
         {"device": "gpu", "credits_per_second": 3}
-        | {"cents_per_hour_min": 1020, "cents_per_hour_max": 1500},
+        | {"cents_per_hour_min": 126207, "cents_per_hour_max": 4045241},
     ]
     r = user.api.post("/v1/credits/checkout", {"plan": "monthly"})
     assert r.status == 200, r
     form = stored_form(emu, r["url"], "sessions")
     assert form["mode"] == "subscription"
-    assert form["line_items[0][price_data][unit_amount]"] == "1700"
+    assert form["line_items[0][price_data][unit_amount]"] == "6742069"
     assert form["line_items[0][price_data][recurring][interval]"] == "month"
     assert form["subscription_data[metadata][uid]"] == user.uid
     assert form["subscription_data[metadata][plan]"] == "monthly"

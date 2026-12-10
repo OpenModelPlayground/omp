@@ -220,10 +220,10 @@ A worker second costs the user 2 credits on CPU and 3 credits on GPU. The rates 
 | AWS price per hour, on demand, us-east-1, with the disk | about $3.25 | about $6.91 |
 | Cost per billed hour, allowing 40% for time AWS bills and the user is not (boot, model load, the 15 minute tail) | about $4.55 | about $9.67 |
 | Credits per hour | 7,200 | 10,800 |
-| Cheapest way to buy (the plan, $17 for 18,000), after Stripe's fee | $6.48 | $9.73 |
-| Dearest way to buy (the small pack, $5 for 3,600), after Stripe's fee | $9.11 | $13.67 |
+| Cheapest way to buy (the small pack, $420.69 for 3,600) | $841.38 | $1,262.07 |
+| Dearest way to buy (the plan, $67,420.69 a month for 18,000) | $26,968.28 | $40,452.41 |
 
-So every purchase option earns a little over cost on both devices, least on the plan and most on the small pack.
+The prices are a joke for the course demo, so every option sells far above cost. The packs are $420.69, $4,206.90 and $42,069.00.
 
 - Caveat: the AWS prices come from third-party price lists, not from an AWS bill. Check them for your region.
 - Caveat: the 40% allowance is an assumption. Short sessions cost more than that: a ten minute session still pays for boot, load and the tail. The 600 free sign-up credits are a pure cost.
