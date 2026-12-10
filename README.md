@@ -18,7 +18,7 @@ The Open Model Editor (Inkling 2 Mini based)
 
 We took this project very seriously and since we are using real, costly resources to edit models - we decided to integrate Stripe for our users with very reasonable payment schemes :-) . This is fully working and integrated and we would like extra credit (pls)
 
-### Architecture Diagram
+### Architecture Diagram (fully human-made)
 ![OMPArchitectureDiagram](./assets/omp_architecture_diagram.png)
 
 ### Component Descriptions
