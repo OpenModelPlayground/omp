@@ -15,7 +15,7 @@ export function mountFrame(opts = {}) {
   const rt = runtimeControl({ status, refresh: () => poll(), notice: (k) => showNotice(k) });
   const notice = h('span.notice', { role: 'status', 'aria-live': 'polite' });
 
-  const left = [h('a.mark', { href: 'index.html', title: 'Projects', 'aria-label': 'Projects' }, h('span.mark-box', { 'aria-hidden': 'true' }))];
+  const left = [h('a.mark', { href: 'index.html', title: 'Projects', 'aria-label': 'Projects' }, h('img.mark-img', { src: 'logo.svg', alt: '', width: 28, height: 28 }))];
   for (const c of opts.crumbs || []) {
     left.push(h('span.sep', { 'aria-hidden': 'true' }));
     const el = c.href ? h('a.crumb', { href: c.href }, c.label) : h('span.crumb', c.label);
@@ -81,7 +81,7 @@ export function onStatus(fn) {
 
 export function mountAuthFrame() {
   document.body.prepend(h('header.frame', { role: 'banner' },
-    h('a.mark', { href: 'login.html', title: 'Sign in', 'aria-label': 'Sign in' }, h('span.mark-box', { 'aria-hidden': 'true' }))));
+    h('a.mark', { href: 'login.html', title: 'Sign in', 'aria-label': 'Sign in' }, h('img.mark-img', { src: 'logo.svg', alt: '', width: 28, height: 28 }))));
 }
 
 export { fmt };

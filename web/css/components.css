@@ -33,9 +33,8 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 }
 .frame a { color: var(--bezel-fg); text-decoration: none; }
 .frame .mark { display: flex; align-items: center; padding: var(--s-1) 0; border-radius: var(--r); }
-/* Placeholder until there is a mark: an empty box the size of the old one. */
-.frame .mark-box { display: block; width: 56px; height: 22px; border: 1px solid var(--bezel-2); border-radius: var(--r); background: #1d2226; }
-.frame .mark:hover .mark-box { border-color: var(--edge); }
+.frame .mark-img { display: block; width: 28px; height: 28px; border-radius: 4px; box-shadow: 0 0 0 1px var(--bezel-2); }
+.frame .mark:hover .mark-img { box-shadow: 0 0 0 1px var(--edge); }
 .frame .crumb { font: 500 var(--t-base)/1 var(--font-label); color: var(--bezel-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; padding: 4px 0; }
 .frame .crumb:hover { color: var(--accent-fg); }
 .frame .crumb.renamable { cursor: text; }
