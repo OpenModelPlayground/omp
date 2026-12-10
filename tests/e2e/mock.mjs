@@ -114,7 +114,7 @@ function tuneTrials(n) {
     const a = 6 + (i % 4), b = 12 + (i % 5);
     const refusal = Math.max(0.02, 0.9 - 0.42 * s + 0.08 * Math.sin(i * 1.7));
     const drift = Math.max(0.005, 0.02 * s * s + 0.015 * Math.cos(i * 2.3) + 0.02);
-    out.push({ params: { strength: Number(s.toFixed(2)), layers: [a, b] }, refusal: Number(refusal.toFixed(3)), drift: Number(drift.toFixed(3)) });
+    out.push({ params: { strength: Number(s.toFixed(2)), layers: [a, b], peak: i % 3 ? a + 1 : 'none', source_layer: i % 2 ? a : 'own', targets: ['attn'] }, refusal: Number(refusal.toFixed(3)), drift: Number(drift.toFixed(3)) });
   }
   return out;
 }

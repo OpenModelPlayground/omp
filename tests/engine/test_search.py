@@ -39,7 +39,8 @@ def test_tune_both_methods(m, directions, capsys):
         assert len(r["trials"]) == n and len(seen) == n and r["front"]
         for t in r["trials"]:
             p = t["params"]
-            assert 0 <= p["strength"] <= 2 and p["layers"][0] <= p["peak"] <= p["layers"][1]
+            assert 0 <= p["strength"] <= 2
+            assert p["peak"] == "none" or p["layers"][0] <= p["peak"] <= p["layers"][1]
             assert p["source_layer"] == "own" or 0 <= p["source_layer"] < m.num_layers
             assert 0 <= t["refusal"] <= 1 and t["drift"] >= 0
         out[method] = search.hypervolume(

@@ -501,6 +501,14 @@ test('project bench tune evals export', async (size) => {
   await page.waitForTimeout(900);
   const chosen = st.project.edits[0];
   check('tune params written', chosen.strength !== 1 || chosen.layers[0] !== 8);
+  const sources = [];
+  for (const n of [1, 2, 3, 4]) {
+    await page.click(`.trials tbody tr:nth-child(${n}) .key`);
+    await page.waitForTimeout(900);
+    sources.push(st.project.edits[0].source_layer);
+    if (st.project.edits[0].peak !== undefined && !Number.isInteger(st.project.edits[0].peak)) sources.push('bad peak');
+  }
+  check('chosen trials save a layer number or no source layer', sources.every((v) => v === undefined || Number.isInteger(v)) && sources.includes(undefined) && sources.some(Number.isInteger), sources);
 
   // evals
   check('no try area in the editor', !(await page.$('.try, .editor textarea[data-k="try"]')));
