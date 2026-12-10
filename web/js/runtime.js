@@ -12,8 +12,10 @@ const toMs = (t) => {
   return Number.isNaN(n) ? null : n;
 };
 
+// A ready lease asked to stop runs until its worker sees the flag: 'stopping'.
 export function leaseState(lease) {
   const s = lease && lease.status;
+  if (s === 'ready' && lease.stop) return 'stopping';
   return s === 'starting' || s === 'ready' ? s : 'off';
 }
 
@@ -64,8 +66,8 @@ export function runtimeControl({ status, refresh, notice }) {
     stopping = true;
     close();
     try {
-      await api.stopLease();
-      status.lease = null;
+      const r = await api.stopLease();
+      status.lease = r && r.lease !== undefined ? r.lease : null;
       render();
     } catch (e) { notice(e.message); }
     refresh();
@@ -73,9 +75,9 @@ export function runtimeControl({ status, refresh, notice }) {
 
   function render() {
     const st = leaseState(status.lease);
-    el.dataset.state = st;
-    if (prev === 'ready' && st === 'off' && !stopping) notice('Disconnected');
-    if (st !== 'off') stopping = false;
+    el.dataset.state = st === 'stopping' ? 'starting' : st;
+    if ((prev === 'ready' || prev === 'stopping') && st === 'off' && !stopping) notice('Disconnected');
+    if (st === 'starting' || st === 'ready') stopping = false;
     prev = st;
     clearInterval(tick);
     if (st === 'off') {
@@ -84,6 +86,12 @@ export function runtimeControl({ status, refresh, notice }) {
       main.removeAttribute('aria-busy');
       main.setAttribute('aria-label', 'Connect');
       main.removeAttribute('aria-haspopup');
+    } else if (st === 'stopping') {
+      label.textContent = 'Stopping';
+      time.textContent = '';
+      main.setAttribute('aria-busy', 'true');
+      main.setAttribute('aria-label', 'Stopping');
+      main.setAttribute('aria-haspopup', 'dialog');
     } else if (st === 'starting') {
       main.setAttribute('aria-busy', 'true');
       main.setAttribute('aria-haspopup', 'dialog');
@@ -108,7 +116,7 @@ export function runtimeControl({ status, refresh, notice }) {
       upd();
       tick = setInterval(upd, 1000);
     }
-    main.title = st === 'off' ? 'Connect' : st === 'starting' ? 'Connecting' : 'Connected';
+    main.title = { off: 'Connect', starting: 'Connecting', stopping: 'Stopping', ready: 'Connected' }[st];
     if (pop) fill();
   }
 
@@ -126,7 +134,7 @@ export function runtimeControl({ status, refresh, notice }) {
     const st = leaseState(status.lease);
     const c = credits();
     const r = rate();
-    rows.state.textContent = { off: 'Off', starting: { Machine: 'Starting machine', Loading: 'Loading model' }[stageLabel(status.lease?.stage)] || stageLabel(status.lease?.stage).replace('Model', 'Downloading model'), ready: 'Ready' }[st];
+    rows.state.textContent = { off: 'Off', starting: { Machine: 'Starting machine', Loading: 'Loading model' }[stageLabel(status.lease?.stage)] || stageLabel(status.lease?.stage).replace('Model', 'Downloading model'), ready: 'Ready', stopping: 'Stopping' }[st];
     rows.time.textContent = st === 'ready' ? duration((Date.now() - since()) / 1000) : '--';
     rows.credits.textContent = fmt(typeof c === 'number' ? c : null);
     rows.rate.textContent = `${fmt(r * 3600)} / h`;
@@ -136,7 +144,7 @@ export function runtimeControl({ status, refresh, notice }) {
     const act = pop.querySelector('.rt-act');
     act.replaceChildren(st === 'off'
       ? h('button.key.rt-key', { type: 'button', onclick: () => { close(); connect(); } }, 'Connect')
-      : h('button.key.rt-key.rt-stop', { type: 'button', onclick: disconnect }, icon('stop'), 'Disconnect'),
+      : h('button.key.rt-key.rt-stop', { type: 'button', onclick: disconnect, disabled: st === 'stopping' }, icon('stop'), 'Disconnect'),
     h('a.rt-link', { href: 'settings.html#credits' }, 'Buy credits'));
   }
 

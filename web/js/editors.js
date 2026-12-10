@@ -239,7 +239,11 @@ export function benchEditor(ctx, b) {
   const bk = { ...b, key: keyOf({ ...b, builtin }), kind: b.kind || (b.id === 'quick' ? 'choice' : 'refusal'), builtin };
   const up = (patch) => ctx.store.updateBench(b.id, patch);
   const run = h('button.key.primary', { type: 'button', 'data-k': 'run' }, icon('run'), 'Run');
-  run.addEventListener('click', () => { ctx.layout.showBottom('bench'); R.run(bk.key); });
+  run.addEventListener('click', () => {
+    if (R.get(bk.key).running) { R.stop(bk.key); return; }
+    ctx.layout.showBottom('bench');
+    R.run(bk.key);
+  });
   const table = h('table.bm.bm-one');
   const results = h('div.bench-res', table);
   let mounted = false;
@@ -247,7 +251,7 @@ export function benchEditor(ctx, b) {
     if (results.isConnected) mounted = true;
     else if (mounted) { unsub?.(); unsub = null; return; }
     const r = R.get(bk.key);
-    run.disabled = r.running;
+    run.replaceChildren(icon(r.running ? 'stop' : 'run'), r.running ? 'Stop' : 'Run');
     if (r.running) run.setAttribute('aria-busy', 'true'); else run.removeAttribute('aria-busy');
     if (r.fraction != null) run.style.setProperty('--p', r.fraction); else run.style.removeProperty('--p');
     table.replaceChildren(benchHead(), benchGroup(R, { ...bk, name: ctx.store.get().benches.find((x) => x.id === b.id)?.name || b.name }, {}));

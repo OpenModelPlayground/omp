@@ -34,6 +34,7 @@ export function createBackend(opts = {}) {
     noCredits: !!opts.noCredits,
     busy: !!opts.busy,
     jobDelay: opts.jobDelay ?? 2,
+    stopDelay: opts.stopDelay || 0,
   };
   st.project.toml = toml(st.project.model, st.project.edits);
   if (opts.subscription) st.credits.subscription = opts.subscription;
@@ -273,6 +274,8 @@ export async function install(page, st) {
       if (m === 'GET' && st.lease?.status === 'starting' && st.lease.connectAt && Date.now() > st.lease.connectAt) {
         st.lease = { ...st.lease, status: 'ready', ready_at: now() };
       }
+      if (m === 'GET' && st.lease?.stopAt && Date.now() > st.lease.stopAt) st.lease = { ...st.lease, status: 'ended', reason: 'stopped' };
+      if (m === 'DELETE' && st.stopDelay && st.lease?.status === 'ready') { st.lease = { ...st.lease, stop: true, stopAt: Date.now() + st.stopDelay }; return json({ lease: st.lease }); }
       if (m === 'DELETE') { st.lease = st.lease ? { ...st.lease, status: 'ended', reason: 'stopped' } : null; return json({ lease: st.lease }); }
       return json({ lease: st.lease });
     }

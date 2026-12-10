@@ -8,7 +8,7 @@ import { mountSide } from '../project/side.js';
 import { mountBottom } from '../project/bottom.js';
 import { mountTrial } from '../project/trial.js';
 import { mountToml } from '../project/toml.js';
-import { createResults } from '../project/results.js';
+import { createResults, GRACE_MS } from '../project/results.js';
 import { markArt } from '../marks.js';
 
 const { h, icon, iconKey, seg, clear } = ui;
@@ -112,7 +112,9 @@ const ctx = {
     async start(editId, method, total) {
       const prev = store.get().tune;
       if (prev?.job) prev.job.cancel();
-      store.set({ tune: { editId, method, total, trials: [], front: [], status: 'running', chosen: null, started: Date.now(), stage: 'queued' } });
+      const started = Date.now();
+      const mine = () => store.get().tune?.started === started;
+      store.set({ tune: { editId, method, total, trials: [], front: [], status: 'running', chosen: null, started, stage: 'queued' } });
       bottom?.show('tune');
       try {
         const toml = await store.flush();
@@ -126,16 +128,23 @@ const ctx = {
             store.set({ tune: { ...t, stage, trialsAt, trials: p.trials || t.trials, front: p.front || t.front } });
           },
         });
+        // stopped or replaced while the job was being created
+        if (!mine() || store.get().tune.status !== 'running') { job.cancel(); return; }
         store.set({ tune: { ...store.get().tune, job } });
         const r = await job.promise;
+        if (!mine()) return;
         store.set({ tune: { ...store.get().tune, trials: r.trials || [], front: r.front || [], status: 'done', job: null } });
       } catch (e) {
+        if (!mine()) return;
         const t = store.get().tune;
         store.set({ tune: { ...t, status: e.cancelled ? 'stopped' : 'error', error: e.cancelled ? null : e.message, job: null } });
       }
     },
     stop() {
-      store.get().tune?.job?.cancel();
+      const t = store.get().tune;
+      if (t?.status !== 'running' || Date.now() - t.started < GRACE_MS) return;
+      if (t.job) t.job.cancel();
+      else store.set({ tune: { ...t, status: 'stopped', job: null } });
     },
     choose(i) {
       const t = store.get().tune;

@@ -18,6 +18,7 @@ log = logging.getLogger("omp_worker")
 
 DEFAULT_MODEL = "inkling-2-mini"
 IDLE_TIMEOUT = 300
+STOP_EVERY = 1.0  # seconds between reads of the lease's stop flag
 LIVE = ("starting", "ready")
 GALLERY = Path(__file__).resolve().parents[2] / "api" / "omp_api" / "gallery.json"
 
@@ -72,6 +73,7 @@ class Worker:
         self.billed_until = None
         self.last_job_end = None
         self.created = None
+        self._stop_at = 0.0
         self.ended = threading.Event()
 
     def run_forever(self) -> None:
@@ -121,6 +123,7 @@ class Worker:
             self.adopt()
         while self.reason is None:
             if not self.step():
+                self.check_stop()
                 time.sleep(self.poll)
         self.ended.set()
         if ticker:
@@ -159,6 +162,16 @@ class Worker:
         with self.lock:
             self.ready, self.billed_until, self.last_job_end = True, t, t
         log.info("lease %s ready", self.lease_id)
+
+    def check_stop(self) -> None:
+        """Read the lease's stop flag about once a second, so a stop does not wait for the tick."""
+        t = time.monotonic()
+        if not self.ready or self.reason is not None or t - self._stop_at < STOP_EVERY:
+            return
+        self._stop_at = t
+        lease = self.store.get(*self.lease_key()) or {}
+        if lease.get("lease_id") == self.lease_id and lease.get("stop"):
+            self.reason = self.reason or "stopped"
 
     def set_stage(self, stage: str, write: bool = True) -> None:
         """What a starting worker is doing, shown on the page: `download`, `download:NN`, `load`."""

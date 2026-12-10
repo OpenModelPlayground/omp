@@ -142,7 +142,8 @@ export function mountTrial(el, ctx) {
     send.title = on ? 'Stop' : 'Send';
     send.setAttribute('aria-label', on ? 'Stop' : 'Send');
     send.classList.toggle('stop', on);
-    send.onclick = on ? () => job?.cancel() : null;
+    // the cancel turns the key back into a submit key before the click's default action runs
+    send.onclick = on ? (e) => { e.preventDefault(); job?.cancel(); } : null;
     sync();
   }
 
@@ -159,12 +160,14 @@ export function mountTrial(el, ctx) {
     const mine = userMsg(text);
     const out = botMsg();
     toBottom();
-    job = { cancel() { this.cancelled = true; } };
+    // Stop pressed before the job exists cancels it as soon as it does.
+    const asked = job = { cancel() { this.cancelled = true; } };
+    const stopped = () => Object.assign(new Error('Cancelled'), { cancelled: true });
     running(true);
     try {
       const toml = await editsFor(target);
       const kind = mode === 'agent' ? 'agent' : 'chat';
-      if (job.cancelled) throw Object.assign(new Error('Cancelled'), { cancelled: true });
+      if (asked.cancelled) throw stopped();
       job = await ctx.jobs.start(kind, kind === 'chat' ? { messages, toml, max_tokens: 512 } : { messages, toml }, {
         onProgress: (s) => {
           const p = s.progress || {};
@@ -174,6 +177,7 @@ export function mountTrial(el, ctx) {
           if (stick) toBottom();
         },
       });
+      if (asked.cancelled) { job.cancel(); throw stopped(); }
       const r = await job.promise;
       let reply = r?.text ?? '';
       if (kind === 'agent') {
