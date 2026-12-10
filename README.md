@@ -1,5 +1,5 @@
 # omp
-The Open Model Editor (Inkling 2 Mini based)
+[The Open Model Editor](https://main.d22mcb101ip0ng.amplifyapp.com/login.html) (Inkling 2 Mini based)
 
 ### Team Name
 - Team 2
