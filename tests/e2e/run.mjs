@@ -221,8 +221,8 @@ test('settings', async (size) => {
   check('ledger rows', (await page.$$('.ledger tbody tr')).length === 4);
   check('balance prominent', /41\s?250/.test(await page.textContent('.balance .readout.big')));
   check('sidebar sections', JSON.stringify(await page.$$eval('.set-nav a', (a) => a.map((x) => x.textContent))) === JSON.stringify(['Credits', 'Compute', 'API keys', 'Profile']));
-  check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$17\.00/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
-  check('rates for both devices', JSON.stringify(await page.$$eval('.rates tbody tr', (r) => r.map((x) => x.textContent.replace(/\s/g, '')))) === JSON.stringify(['CPU7200$6.80to$10.00', 'GPU10800$10.20to$15.00']) && (await page.getAttribute('.rates tr[aria-current]', 'data-device')) === 'cpu');
+  check('plan beside the packs', /18\s?000/.test(await page.textContent('.plans [data-plan="monthly"]')) && /\$67,?\s?420\.69/.test(await page.textContent('.plans [data-plan="monthly"]')) && /month/.test(await page.textContent('.plans [data-plan="monthly"]')));
+  check('rates for both devices', JSON.stringify(await page.$$eval('.rates tbody tr', (r) => r.map((x) => x.textContent.replace(/\s/g, '')))) === JSON.stringify(['CPU7200$841.38to$26,968.28', 'GPU10800$1,262.07to$40,452.41']) && (await page.getAttribute('.rates tr[aria-current]', 'data-device')) === 'cpu');
   check('time left names the device', /CPU time/.test(await page.textContent('.balance')));
   check('no subscription box without one', !(await page.$('.subscr')));
   await page.click('.set-nav a[href="#keys"]');

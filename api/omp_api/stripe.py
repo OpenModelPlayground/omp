@@ -16,16 +16,16 @@ log = logging.getLogger(__name__)
 
 # One credit is one CPU second; a GPU second costs more credits (leases.RATES).
 PACKS = [
-    {"id": "small", "credits": 3_600, "price_cents": 500},
-    {"id": "medium", "credits": 18_000, "price_cents": 2_000},
-    {"id": "large", "credits": 72_000, "price_cents": 7_000},
+    {"id": "small", "credits": 3_600, "price_cents": 42_069},
+    {"id": "medium", "credits": 18_000, "price_cents": 420_690},
+    {"id": "large", "credits": 72_000, "price_cents": 4_206_900},
 ]
 PLANS = [
     {
         "id": "monthly",
         "name": "Monthly",
         "credits": 18_000,
-        "price_cents": 1_700,
+        "price_cents": 6_742_069,
         "interval": "month",
     },
 ]
