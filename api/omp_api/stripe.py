@@ -85,7 +85,19 @@ def call(method, path, form=None):
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as err:
-        log.error("stripe %s %s failed with status %s", method, path.split("/")[2], err.code)
+        try:
+            why = json.loads(err.read()).get("error", {})
+        except ValueError:
+            why = {}
+        log.error(
+            "stripe %s %s failed with status %s: %s %s %s",
+            method,
+            path.split("/")[2],
+            err.code,
+            why.get("type", ""),
+            why.get("code", ""),
+            str(why.get("message", ""))[:300],
+        )
         raise ApiError(502, "payment provider error") from None
     except (urllib.error.URLError, OSError, ValueError):
         log.error("stripe unreachable")
