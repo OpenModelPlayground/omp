@@ -180,7 +180,7 @@ test('dashboard', async (size) => {
   check('create card first', await page.evaluate(() => document.querySelector('.pgrid > :first-child').classList.contains('pcard-new')));
   check('no model selector', !(await page.$('select')));
   check('no credits in frame', !/41/.test(await page.textContent('.frame')));
-  check('mark is a placeholder link', await page.evaluate(() => { const a = document.querySelector('.frame a.mark'); return a.getAttribute('aria-label') === 'Projects' && !a.querySelector('svg') && !a.textContent.trim(); }));
+  check('mark is the logo link', await page.evaluate(() => { const a = document.querySelector('.frame a.mark'); const img = a.querySelector('img.mark-img'); return a.getAttribute('aria-label') === 'Projects' && img && img.complete && img.naturalWidth > 0; }));
   check('new card has no plus', !(await page.$('.pcard-new svg, .pnew-plus')) && !!(await page.$('.pcard-new #new-name')) && !!(await page.$('.pcard-new .key.primary')));
   check('no profile link in frame', !(await page.$('.frame [aria-label="Profile"], .frame a[href="profile.html"]')));
   const stats = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pcard[data-id]')].map((c) => [c.dataset.id, [...c.querySelectorAll('.ps-row')].map((r) => [r.dataset.m, ...[...r.querySelectorAll('.ps-num')].map((n) => n.textContent)])])));
